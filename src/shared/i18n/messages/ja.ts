@@ -561,6 +561,7 @@ export const ja = {
   'plan.cmp.none': '比べられるプランの期間がまだありません。',
   'plan.cmp.tentative': '暫定',
   'src.updateFailed': '変更できませんでした。取り込みが終わってから、もう一度お試しください。',
+  'bridge.note.waitingForUsage': '連携は設定済みです。Claude Code が公式の利用率を送ると、ここに自動で表示されます。',
 } as const;
 
 export type MessageKey = keyof typeof ja;

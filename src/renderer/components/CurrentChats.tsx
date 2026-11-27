@@ -1,7 +1,6 @@
 // いまのチャットの状態。文章ではなく、図記号・色・棒と輪の図で一目で分かるようにする。
 // 判定の基準は src/core/chat/judge.ts（自分の過去30日のチャットとの比較）。
 
-import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { useApp } from '../state.ts';
 import { useT } from '../i18n/index.ts';
@@ -9,6 +8,9 @@ import { fmtAgo, fmtTokens, fmtPct } from '../format.ts';
 import type { CurrentChat } from '../../shared/api.ts';
 import { Icon, type IconName } from './Icons.tsx';
 import { BarGauge, RingGauge, type Tone } from './Gauge.tsx';
+import { useQueryRefresh } from '../useQueryRefresh.ts';
+
+const readCurrentChats = () => api().currentChats();
 
 const VERDICT: Record<CurrentChat['verdict'], { icon: IconName; tone: Tone }> = {
   smooth: { icon: 'check', tone: 'ok' },
@@ -91,16 +93,7 @@ function ChatCard({ c }: { c: CurrentChat }) {
 export function CurrentChats() {
   const { dataVersion } = useApp();
   const t = useT();
-  const [chats, setChats] = useState<CurrentChat[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void api()
-      .currentChats()
-      .then((d) => alive && setChats(d));
-    return () => {
-      alive = false;
-    };
-  }, [dataVersion]);
+  const { data: chats } = useQueryRefresh(readCurrentChats, dataVersion);
   if (!chats || chats.length === 0) return null;
   return (
     <section className="card stack" aria-label={t('chat.title')}>

@@ -266,7 +266,7 @@ export function listWindows(db: Db): {
       .prepare(
         `SELECT l.provider, l.account_key, l.limit_id, l.window_minutes, l.window_kind, l.scope_models, l.observed_at last,
            (SELECT COUNT(*) FROM quota_observations q WHERE q.provider = l.provider AND COALESCE(q.account_key, '') = COALESCE(l.account_key, '')
-              AND q.limit_id = l.limit_id AND COALESCE(q.window_minutes, -1) = COALESCE(l.window_minutes, -1)) n
+              AND q.limit_id = l.limit_id AND q.window_minutes IS l.window_minutes) n
          FROM quota_latest l ORDER BY last DESC`,
       )
       .all() as Record<string, unknown>[]

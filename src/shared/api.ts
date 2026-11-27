@@ -441,6 +441,7 @@ export interface BridgePreview {
   scriptPath: string;
   outputPath: string;
   installed: boolean;
+  needsRepair: boolean;
   backupPath: string | null;
   note: string;
 }

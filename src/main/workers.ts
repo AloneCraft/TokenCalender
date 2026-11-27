@@ -8,8 +8,10 @@ import type { IngestStatus } from '../shared/api.ts';
 export class WorkerHub {
   private ingest: Worker | null = null;
   private query: Worker | null = null;
+  private backgroundQuery: Worker | null = null;
+  private analysisQuery: Worker | null = null;
   private seq = 0;
-  private readonly pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  private readonly pending = new Map<number, { worker: Worker; method: string; resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   progress: IngestStatus = {
     phase: 'idle',
     filesTotal: 0,
@@ -38,31 +40,35 @@ export class WorkerHub {
   }
 
   start(): void {
-    this.startQuery();
+    this.startQuery('query');
     this.startIngest();
   }
 
-  private startQuery(): void {
-    this.query = new Worker(queryWorkerPath, { workerData: { dbPath: this.opts.dbPath, demoDbPath: this.opts.demoDbPath } });
-    this.query.on('message', (m: { id: number; result?: unknown; error?: string }) => {
+  private startQuery(slot: 'query' | 'backgroundQuery' | 'analysisQuery'): Worker {
+    const worker = new Worker(queryWorkerPath, { workerData: { dbPath: this.opts.dbPath, demoDbPath: this.opts.demoDbPath } });
+    this[slot] = worker;
+    worker.on('message', (m: { id: number; result?: unknown; error?: string }) => {
       const p = this.pending.get(m.id);
-      if (!p) return;
+      if (!p || p.worker !== worker) return;
       this.pending.delete(m.id);
       if (m.error !== undefined) p.reject(new Error(m.error));
       else p.resolve(m.result);
     });
     // 問い合わせスレッドが落ちたら、待っている呼び出しを失敗として返す（画面が読み込み中のまま止まらないように）
     const failAll = (reason: string): void => {
+      if (this[slot] === worker) this[slot] = null;
       for (const [id, p] of this.pending) {
+        if (p.worker !== worker) continue;
         this.pending.delete(id);
         p.reject(new Error(reason));
       }
     };
-    this.query.on('error', (e) => {
+    worker.on('error', (e) => {
       this.opts.onError(String(e));
       failAll(String(e));
     });
-    this.query.on('exit', (code) => failAll(`query worker exited (${code})`));
+    worker.on('exit', (code) => failAll(`query worker exited (${code})`));
+    return worker;
   }
 
   private startIngest(): void {
@@ -78,11 +84,32 @@ export class WorkerHub {
   }
 
   call<T>(method: string, params: unknown): Promise<T> {
-    if (!this.query) return Promise.reject(new Error('query worker is not running'));
+    const primary = this.query;
+    if (!primary) return Promise.reject(new Error('query worker is not running'));
+    // 分析を開いた直後に、切り替え前のカレンダーや時系列の集計が終わるのを待たせない。
+    if (method === 'analysis') {
+      const busy = [...this.pending.values()].some((request) =>
+        request.worker === primary && request.method !== 'getSettings' && request.method !== 'quotaOverview');
+      const query = this.analysisQuery ?? (busy ? this.startQuery('analysisQuery') : primary);
+      return this.send(query, method, params);
+    }
+    // 長い推定やフィルター候補の集計で、表示中のグラフの問い合わせを待たせない。
+    const query = method === 'planOverview' || method === 'getStatus' || method === 'currentChats' || method === 'estimate'
+      ? (this.backgroundQuery ?? this.startQuery('backgroundQuery'))
+      : primary;
+    return this.send(query, method, params);
+  }
+
+  private send<T>(query: Worker, method: string, params: unknown): Promise<T> {
     const id = ++this.seq;
     return new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
-      this.query!.postMessage({ id, method, params });
+      this.pending.set(id, { worker: query, method, resolve: resolve as (v: unknown) => void, reject });
+      try {
+        query.postMessage({ id, method, params });
+      } catch (error) {
+        this.pending.delete(id);
+        reject(error);
+      }
     });
   }
 
@@ -91,10 +118,13 @@ export class WorkerHub {
   }
 
   async stop(): Promise<void> {
-    await this.call('__close', null).catch(() => undefined);
-    await Promise.all([this.ingest?.terminate(), this.query?.terminate()]);
+    const queryWorkers = [this.query, this.backgroundQuery, this.analysisQuery].filter((worker): worker is Worker => worker !== null);
+    await Promise.allSettled(queryWorkers.map((worker) => this.send(worker, '__close', null)));
+    await Promise.all([this.ingest?.terminate(), ...queryWorkers.map((worker) => worker.terminate())]);
     this.ingest = null;
     this.query = null;
+    this.backgroundQuery = null;
+    this.analysisQuery = null;
   }
 
   async restart(): Promise<void> {

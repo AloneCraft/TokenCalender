@@ -185,18 +185,21 @@ function quantile(sorted: number[], q: number): number {
 }
 
 function ratioBand(segs: Seg[], num: (s: Seg) => number, den: (s: Seg) => number, scale: number, boots: number, seed: number): Band | null {
-  const D = segs.reduce((a, s) => a + den(s), 0);
+  // 再標本化ごとに同じプロパティを読み直さず、値と抽出順を保ったまま数値配列を使う。
+  const denominators = Float64Array.from(segs, den);
+  const D = denominators.reduce((sum, value) => sum + value, 0);
   if (!(D > 0)) return null;
-  const mid = (segs.reduce((a, s) => a + num(s), 0) / D) * scale;
+  const numerators = Float64Array.from(segs, num);
+  const mid = (numerators.reduce((sum, value) => sum + value, 0) / D) * scale;
   const r = rng(seed);
   const vals: number[] = [];
   for (let b = 0; b < boots; b++) {
     let n = 0;
     let d = 0;
     for (let i = 0; i < segs.length; i++) {
-      const s = segs[Math.floor(r() * segs.length)]!;
-      n += num(s);
-      d += den(s);
+      const pos = Math.floor(r() * segs.length);
+      n += numerators[pos]!;
+      d += denominators[pos]!;
     }
     if (d > 0) vals.push((n / d) * scale);
   }

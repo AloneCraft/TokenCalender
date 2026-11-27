@@ -140,7 +140,10 @@ export class IngestEngine {
       this.progress.bytesTotal = work.reduce((s, w) => s + w.file.size, 0);
       for (const w of work) {
         try {
-          await this.processFileNow(w.def, w.file);
+          const cursor = this.repo.getCursor(w.file.fileKey);
+          if (!unchangedFile(cursor, w.file, parserVersionFor(w.def))) {
+            await this.processFileNow(w.def, w.file);
+          }
         } catch (e) {
           this.progress.errors++;
           this.markFileError(w.def, w.file, e);
@@ -358,6 +361,12 @@ export class IngestEngine {
     }
     return result;
   }
+}
+
+/** 走査で取得した属性が前回と一致する保存済みのファイルは開かない。 */
+function unchangedFile(cursor: FileCursor | null | undefined, file: FileInfo, version: string): boolean {
+  return !!cursor && cursor.parserVersion === version && cursor.size === file.size && cursor.mtimeMs === file.mtimeMs &&
+    (file.compressed ? cursor.status === 'complete' : cursor.status === 'ok' && cursor.offset === file.size);
 }
 
 export function parserVersionFor(def: { provider: Provider; role: string }): string {

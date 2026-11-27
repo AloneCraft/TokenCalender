@@ -565,4 +565,5 @@ export const es: Messages = {
   'plan.cmp.none': 'Aún no hay dos periodos de plan que comparar.',
   'plan.cmp.tentative': 'Provisional',
   'src.updateFailed': 'No se pudo aplicar el cambio. Inténtalo de nuevo cuando termine la importación.',
+  'bridge.note.waitingForUsage': 'El enlace está configurado. El uso oficial aparecerá aquí cuando Claude Code lo envíe.',
 };

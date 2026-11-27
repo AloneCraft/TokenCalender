@@ -1,29 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { useApp } from '../state.ts';
 import { useT } from '../i18n/index.ts';
 import { fmtAgo, fmtMoney, fmtPct, fmtTime, fmtTokens } from '../format.ts';
 import { BarGauge } from './Gauge.tsx';
 import { Icon } from './Icons.tsx';
-import type { RecentResponse, RecentUsage, UsageTotals } from '../../shared/api.ts';
+import type { RecentUsage, UsageTotals } from '../../shared/api.ts';
+import { useQueryRefresh } from '../useQueryRefresh.ts';
 
 const STATE_BADGE: Record<string, string> = { running: 'accent', partial: 'warn', recorded: 'ok', waiting: '' };
 
 export function RecentPanel() {
   const { zone, settings, money, dataVersion } = useApp();
   const t = useT();
-  const [data, setData] = useState<RecentResponse | null>(null);
   const [now, setNow] = useState(Date.now());
 
-  useEffect(() => {
-    let alive = true;
-    void api()
-      .recent({ zone, pricingMode: settings.pricingMode, limit: 4 })
-      .then((d) => alive && setData(d));
-    return () => {
-      alive = false;
-    };
-  }, [zone, settings.pricingMode, dataVersion]);
+  const read = useCallback(() => api().recent({ zone, pricingMode: settings.pricingMode, limit: 4 }), [zone, settings.pricingMode, settings.demo]);
+  const { data, error } = useQueryRefresh(read, dataVersion);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 5000);
@@ -97,7 +90,7 @@ export function RecentPanel() {
     <section className="card" aria-labelledby="recent-h">
       <h2 id="recent-h">{t('recent.title')}</h2>
       {!data ? (
-        <div className="faint">{t('common.loading')}</div>
+        <div className="faint">{error ? `${t('common.error')} · ${error}` : t('common.loading')}</div>
       ) : data.items.length === 0 ? (
         <div className="faint">{t('recent.none')}</div>
       ) : (

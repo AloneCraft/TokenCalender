@@ -6,7 +6,8 @@ import { localZone, setFormatLang } from './format.ts';
 import { languageOf } from '../shared/i18n/languages.ts';
 import { useBusyPages } from './busy.ts';
 import { LanguagePicker } from './components/LanguagePicker.tsx';
-import { DEFAULT_SETTINGS, type AppStatus, type IngestStatus, type QuotaOverview, type Settings } from '../shared/api.ts';
+import { DEFAULT_SETTINGS, type AppStatus, type IngestStatus, type Settings } from '../shared/api.ts';
+import { useQueryRefresh } from './useQueryRefresh.ts';
 import { Toolbar } from './components/Toolbar.tsx';
 import { CalendarPage } from './pages/CalendarPage.tsx';
 import { TimelinePage } from './pages/TimelinePage.tsx';
@@ -29,18 +30,19 @@ const NAV: { id: Page; ico: string }[] = [
   { id: 'sources', ico: '⇩' },
   { id: 'settings', ico: '⚙' },
 ];
+const readSettings = () => api().getSettings();
+const readQuota = () => api().quotaOverview();
+const readStatus = () => api().getStatus();
 
 export function App() {
   const now = new Date();
   const [page, setPage] = useState<Page>('dashboard');
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [status, setStatus] = useState<AppStatus | null>(null);
-  const [quota, setQuota] = useState<QuotaOverview | null>(null);
   const [progress, setProgress] = useState<IngestStatus | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
   const [slowVersion, setSlowVersion] = useState(0);
-  const lastSlow = useRef(0);
-  const mountedAt = useRef(Date.now());
+  const lastSlow = useRef<number | null>(null);
   const [filters, setFiltersState] = useState<Filters>({
     provider: 'both',
     account: 'all',
@@ -64,9 +66,10 @@ export function App() {
     setFiltersState((cur) => ({ ...cur, ...f }));
   }, []);
 
+  const { data: savedSettings, error: settingsError } = useQueryRefresh(readSettings, 0);
   useEffect(() => {
-    void api().getSettings().then(setSettings);
-  }, []);
+    if (savedSettings) setSettings(savedSettings);
+  }, [savedSettings]);
 
   // データの変化を受けて再取得する（短い間隔の変化はまとめる）
   useEffect(() => {
@@ -82,13 +85,14 @@ export function App() {
     return () => {
       offChanged();
       offProgress();
+      if (timer) clearTimeout(timer);
     };
   }, []);
 
   // 重い集計は、データの変化から最短30秒の間隔で更新する（使用中に処理が詰まらないように）
   useEffect(() => {
-    // 起動直後（最初の取り込み中）は待たずに更新する
-    const wait = Date.now() - mountedAt.current < 20000 ? 0 : lastSlow.current + 30000 - Date.now();
+    if (dataVersion === 0) return;
+    const wait = lastSlow.current === null ? 0 : lastSlow.current + 30000 - Date.now();
     const bump = () => {
       lastSlow.current = Date.now();
       setSlowVersion((v) => v + 1);
@@ -101,10 +105,15 @@ export function App() {
     return () => clearTimeout(id);
   }, [dataVersion]);
 
+  // 最初の画面に不要なモデル・プロジェクトの集計は、使用する画面を開いてから行う。
+  const needsStatus = page === 'calendar' || page === 'timeline' || page === 'analysis' || page === 'sources' || page === 'settings';
+  const loadStatus = useCallback(() => readStatus(), [settings.demo]);
+  const loadQuota = useCallback(() => readQuota(), [settings.demo]);
+  const { data: quota, loading: quotaLoading, error: quotaError } = useQueryRefresh(loadQuota, dataVersion);
+  const { data: sourceStatus, error: statusError } = useQueryRefresh(needsStatus ? loadStatus : null, slowVersion);
   useEffect(() => {
-    void api().getStatus().then(setStatus);
-    void api().quotaOverview().then(setQuota);
-  }, [slowVersion, settings.demo]);
+    if (sourceStatus) setStatus(sourceStatus);
+  }, [sourceStatus]);
 
   // 枠の既定値: 選んだプロバイダーの週枠（両方のときは選ばない）
   useEffect(() => {
@@ -134,8 +143,8 @@ export function App() {
     setStatus(await api().getStatus());
   }, []);
   const ctx: AppCtx = useMemo(
-    () => ({ settings, zone, money: { currency: settings.currency, usdJpy: settings.usdJpy }, filters, setFilters, status, quota, dataVersion, slowVersion, updateSettings, refreshStatus }),
-    [settings, zone, filters, setFilters, status, quota, dataVersion, slowVersion, updateSettings, refreshStatus],
+    () => ({ settings, zone, money: { currency: settings.currency, usdJpy: settings.usdJpy }, filters, setFilters, status, quota, quotaLoading, dataVersion, slowVersion, updateSettings, refreshStatus }),
+    [settings, zone, filters, setFilters, status, quota, quotaLoading, dataVersion, slowVersion, updateSettings, refreshStatus],
   );
   const lang = resolveLang(settings.language);
   // 書式（日時・期間）の言語は描画の前にそろえる
@@ -173,6 +182,9 @@ export function App() {
             )}
             {(page === 'calendar' || page === 'timeline' || page === 'analysis') && <Toolbar page={page} />}
             <div className="page">
+              {(settingsError || quotaError || (needsStatus && statusError)) && (
+                <div className="note warn" role="alert">{t('common.error')} · {settingsError ?? quotaError ?? statusError}</div>
+              )}
               {page === 'dashboard' && <DashboardPage onNavigate={setPage} />}
               {page === 'rates' && <RatesPage />}
               {page === 'calendar' && <CalendarPage onOpenEstimate={() => setPage('estimate')} />}

@@ -99,13 +99,25 @@ function readSettings(path: string): { exists: boolean; json: Record<string, unk
 function proposedStatusLine(p: BridgePaths): Record<string, unknown> {
   const command =
     process.platform === 'win32'
-      ? `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${p.scriptPath}"`
+      ? `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${p.scriptPath.replace(/\\/g, '/')}"`
       : `sh "${p.scriptPath}"`;
   return { type: 'command', command, padding: 0 };
 }
 
 function isOurs(statusLine: unknown): boolean {
   return !!statusLine && typeof statusLine === 'object' && String((statusLine as Record<string, unknown>).command ?? '').includes(MARKER);
+}
+
+export function bridgeConfiguration(p: BridgePaths): { status: 'no_data' | 'not_configured' | 'failed'; detail: string | null } {
+  const s = readSettings(p.settingsPath);
+  if (s.error) return { status: 'failed', detail: `msg.${s.error}` };
+  if (!isOurs(s.json?.statusLine)) return { status: 'not_configured', detail: null };
+  const command = String((s.json?.statusLine as Record<string, unknown>).command);
+  const path = p.scriptPath.replace(/\\/g, '/');
+  if (!command.replace(/\\/g, '/').includes(path) || !existsSync(p.scriptPath)) {
+    return { status: 'failed', detail: 'msg.not_found' };
+  }
+  return { status: 'no_data', detail: 'bridge.note.waitingForUsage' };
 }
 
 export function previewBridge(p: BridgePaths): BridgePreview {
@@ -119,6 +131,8 @@ export function previewBridge(p: BridgePaths): BridgePreview {
     scriptPath: p.scriptPath,
     outputPath: p.outputPath,
     installed: isOurs(current),
+    needsRepair: isOurs(current) && (bridgeConfiguration(p).status === 'failed' ||
+      (process.platform === 'win32' && String((current as Record<string, unknown>).command).includes(p.scriptPath))),
     backupPath: null,
     // 表示する文は画面側で訳す（ここでは辞書の鍵を返す）
     note: s.error ? `msg.${s.error}` : current && !isOurs(current) ? 'bridge.note.coexist' : 'bridge.note.desktopUnverified',

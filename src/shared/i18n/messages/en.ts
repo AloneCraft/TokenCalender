@@ -562,4 +562,5 @@ export const en: Messages = {
   'plan.cmp.none': 'There are not yet two plan periods to compare.',
   'plan.cmp.tentative': 'Tentative',
   'src.updateFailed': 'Could not apply the change. Try again after ingestion finishes.',
+  'bridge.note.waitingForUsage': 'The link is configured. Official usage appears here when Claude Code sends it.',
 };

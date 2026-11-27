@@ -3,9 +3,11 @@
 
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { LANGUAGES } from '../../src/shared/i18n/languages.ts';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { bridgePaths, installBridge } from '../../src/main/claudeBridge.ts';
+import type { TokenCalendarApi } from '../../src/shared/api.ts';
 import {
   claudeAssistant,
   claudeUser,
@@ -69,9 +71,11 @@ function makeEnv(withData: boolean): Env {
 }
 
 async function launch(env: Env, lang = 'ja-JP'): Promise<{ app: ElectronApplication; page: Page }> {
+  const executablePath = process.env.TOKEN_CALENDAR_TEST_EXECUTABLE;
   const app = await electron.launch({
+    executablePath,
     // 表示言語は既定で OS に合わせるため、試験では --lang で OS の言語を固定する
-    args: ['out/main/index.js', `--lang=${lang}`],
+    args: executablePath ? [`--lang=${lang}`] : ['out/main/index.js', `--lang=${lang}`],
     env: {
       ...process.env,
       // OS のホームは変えず、ログを探す場所だけを差し替える
@@ -79,6 +83,7 @@ async function launch(env: Env, lang = 'ja-JP'): Promise<{ app: ElectronApplicat
       CODEX_HOME: join(env.home, '.codex'),
       CLAUDE_CONFIG_DIR: '',
       TOKEN_CALENDAR_DATA_DIR: env.dataDir,
+      TOKEN_CALENDAR_TEST_HIDDEN: '1',
       TZ: 'Asia/Tokyo',
     },
   });
@@ -133,6 +138,36 @@ test.describe('Token Calendar', () => {
     expect(latency).toBeLessThan(6000);
   });
 
+  test('再起動すると元ログを開けなくても、利用枠、カレンダー、時系列が保存済みの履歴を表示する', async () => {
+    env = makeEnv(true);
+    const bridge = bridgePaths(env.dataDir, {}, env.home);
+    expect(installBridge(bridge).ok).toBe(true);
+    ({ app, page } = await launch(env));
+    await expect(page.locator('section[aria-label="Claude"]')).toContainText('連携は設定済み', { timeout: 20000 });
+    writeFileSync(bridge.outputPath, JSON.stringify({
+      ts: Date.now(),
+      rate_limits: { seven_day: { used_percentage: 25, resets_at: Math.floor(Date.now() / 1000) + 86400 } },
+    }) + '\n');
+    await expect.poll(async () => page.evaluate(async () => {
+      const { tokenCalendar } = globalThis as typeof globalThis & { tokenCalendar: TokenCalendarApi };
+      return (await tokenCalendar.quotaOverview()).sources.find((s) => s.source === 'claude_statusline')?.status;
+    })).toBe('ok');
+    await openCalendar(page);
+    await expect(page.getByTestId('recent-first')).toContainText('Claude', { timeout: 20000 });
+    await app.close();
+
+    renameSync(join(env.home, '.claude', 'projects'), join(env.home, '.claude', 'projects-away'));
+    renameSync(env.codexFile, env.codexFile + '.away');
+    renameSync(bridge.outputPath, bridge.outputPath + '.away');
+    ({ app, page } = await launch(env));
+    await expect(page.locator('section[aria-label^="Claude "] .metric').first()).toContainText('75%', { timeout: 20000 });
+    await openCalendar(page);
+    await expect(page.locator('.cal-grid button.cell')).toHaveCount(42, { timeout: 20000 });
+    await expect(page.getByTestId('recent-first')).toContainText('Claude', { timeout: 20000 });
+    await page.getByRole('button', { name: /時系列/ }).click();
+    await expect(page.locator('.page canvas').first()).toBeVisible({ timeout: 20000 });
+  });
+
   test('カレンダーに棒を描き、周期内累積と公式利用率を区別して表示する', async () => {
     env = makeEnv(true);
     ({ app, page } = await launch(env));
@@ -150,6 +185,27 @@ test.describe('Token Calendar', () => {
     // API料金換算は「相当」として表示する
     await page.getByRole('group', { name: 'measure' }).getByRole('button', { name: 'API料金換算' }).click();
     await expect(page.locator('.card').first()).toContainText('請求額ではありません');
+  });
+
+  test('分析は API料金換算のグラフを表示し、表示後の追記を反映する', async () => {
+    env = makeEnv(true);
+    ({ app, page } = await launch(env));
+    await expect.poll(async () => page.evaluate(async () => {
+      const { tokenCalendar } = globalThis as typeof globalThis & { tokenCalendar: TokenCalendarApi };
+      return (await tokenCalendar.getStatus()).eventCount;
+    })).toBeGreaterThanOrEqual(2);
+    await page.getByRole('button', { name: '分析' }).click();
+    await page.getByRole('button', { name: 'API料金換算' }).click();
+    const exportButton = page.getByRole('button', { name: 'この図のデータを書き出す' });
+    const total = page.getByText(/期間合計（元イベントから計算）/);
+    await expect(page.getByRole('img', { name: '区間ごとの使用量' }).locator('canvas').first()).toBeVisible();
+    await expect(exportButton).toBeEnabled();
+    const before = await total.innerText();
+    appendFileSync(join(env.home, '.claude', 'projects', 'proj', 'sess-a.jsonl'), claudeAssistant({
+      msgId: 'analysis-added', sessionId: 'sess-a', ts: iso(0), model: 'claude-opus-5-5', usage: { input: 777_777, output: 777_777 },
+    }) + '\n');
+    await expect(total).not.toHaveText(before, { timeout: 10000 });
+    await expect(exportButton).toBeEnabled();
   });
 
   test('O: 利用者の同意なしに Claude Code の設定を変更しない', async () => {

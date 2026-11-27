@@ -560,4 +560,5 @@ export const zhHant: Messages = {
   'plan.cmp.none': '尚無可比較的方案時期。',
   'plan.cmp.tentative': '暫定',
   'src.updateFailed': '無法套用變更。請在匯入結束後重試。',
+  'bridge.note.waitingForUsage': '連結已設定。Claude Code 傳送官方用量後會自動顯示在這裡。',
 };

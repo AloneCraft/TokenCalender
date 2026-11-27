@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
 import { api } from '../api.ts';
 import { commonFilter, useApp } from '../state.ts';
 import { useT } from '../i18n/index.ts';
 import { BarDefs, DayBar } from '../components/DayBar.tsx';
 import { colorFor, fmtMeasure, fmtMoney, fmtTokens, windowKeyLabel } from '../format.ts';
-import type { CalendarRequest, CalendarResponse, DayCell, TimelineResponse } from '../../shared/api.ts';
+import type { CalendarRequest, DayCell } from '../../shared/api.ts';
 import { RecentPanel } from '../components/RecentPanel.tsx';
 import { QuotaPanel } from '../components/QuotaPanel.tsx';
 import { DayDetail } from '../components/DayDetail.tsx';
 import { TimelineChart } from '../components/TimelineChart.tsx';
 import { useBusy } from '../busy.ts';
+import { useQueryRefresh } from '../useQueryRefresh.ts';
 
 interface View {
   measure: CalendarRequest['measure'];
@@ -23,54 +24,32 @@ export function CalendarPage({ onOpenEstimate }: { onOpenEstimate: () => void })
   const t = useT();
   // 結果には、それを求めたときの条件（測る値・表示の種類）を持たせ、その条件で描画する。
   // 条件を切り替えた直後に、古い結果を新しい条件の書式で見せないため。
-  const [data, setData] = useState<(CalendarResponse & { view: View }) | null>(null);
-  const [tl, setTl] = useState<(TimelineResponse & { view: View }) | null>(null);
-  const [loading, setLoading] = useState(false);
-  useBusy('calendar', loading);
   const [selected, setSelected] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
-  const req = useMemo(
-    () => ({
+  const overlay = filters.unit === 'five_hour' ? (app.quota?.windows.find((w) => w.provider === filters.provider && w.windowMinutes === 10080)?.key ?? null) : null;
+  const win = filters.unit === 'five_hour' ? (app.quota?.windows.find((w) => w.provider === filters.provider && w.windowMinutes === 300)?.key ?? null) : filters.window;
+  const read = useCallback(async () => {
+    const req = {
       ...commonFilter(app),
       year: filters.year,
       month: filters.month,
       weekStart: settings.weekStart,
       measure: filters.measure,
       dimension: filters.dimension,
-      window: filters.mode === 'cumulative' ? filters.window : filters.window,
-    }),
-
-    [filters, settings.weekStart, settings.pricingMode, zone],
-  );
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    setLoading(true);
-    const view: View = { measure: filters.measure, mode: filters.mode };
-    const done = () => alive && setLoading(false);
-    if (filters.unit === 'day') {
-      api()
-        .calendar(req)
-        .then((d) => alive && setData({ ...d, view }))
-        .catch((e) => alive && setError(String(e)))
-        .finally(done);
-    } else {
-      const granularity = filters.unit === 'week' ? { kind: 'calendar_week' as const, weeks: 26 } : { kind: 'five_hour' as const, m: 42 };
-      const overlay = filters.unit === 'five_hour' ? (app.quota?.windows.find((w) => w.provider === filters.provider && w.windowMinutes === 10080)?.key ?? null) : null;
-      const win = filters.unit === 'five_hour' ? (app.quota?.windows.find((w) => w.provider === filters.provider && w.windowMinutes === 300)?.key ?? null) : filters.window;
-      api()
-        .timeline({ ...req, granularity, window: win, overlayWindow: overlay, weekStart: settings.weekStart })
-        .then((d) => alive && setTl({ ...d, view }))
-        .catch((e) => alive && setError(String(e)))
-        .finally(done);
-    }
-    return () => {
-      alive = false;
+      window: win,
     };
-  }, [req, dataVersion, filters.unit, app.quota, filters.provider, filters.window, settings.weekStart]);
+    const view: View = { measure: filters.measure, mode: filters.mode };
+    if (filters.unit === 'day') {
+      return { calendar: { ...await api().calendar(req), view }, timeline: null };
+    }
+    const granularity = filters.unit === 'week' ? { kind: 'calendar_week' as const, weeks: 26 } : { kind: 'five_hour' as const, m: 42 };
+    return { calendar: null, timeline: { ...await api().timeline({ ...req, granularity, overlayWindow: overlay }), view } };
+  }, [filters, settings.weekStart, settings.pricingMode, zone, win, overlay, settings.demo]);
+  const { data: snapshot, error, loading } = useQueryRefresh(read, dataVersion);
+  const data = snapshot?.calendar ?? null;
+  const tl = snapshot?.timeline ?? null;
+  useBusy('calendar', loading);
 
   const measure = data?.view.measure ?? filters.measure;
   const mode = data?.view.mode ?? filters.mode;

@@ -215,7 +215,8 @@ function status(ctx: CommandContext): Omit<AppStatus, 'ingest' | 'dbPath'> {
     badLines: Number(r.bad),
   }));
   const target = ctx.service.database;
-  const ev = target.prepare('SELECT COUNT(*) n, MIN(ts) a, MAX(ts) b FROM usage_events').get() as { n: number; a: number | null; b: number | null };
+  const ev = target.prepare(`SELECT (SELECT COUNT(*) FROM usage_events) n,
+    (SELECT MIN(ts) FROM usage_events) a, (SELECT MAX(ts) FROM usage_events) b`).get() as { n: number; a: number | null; b: number | null };
   const models = (target.prepare('SELECT provider, COALESCE(model, \'unknown\') model, SUM(total) t FROM usage_events WHERE ts >= ? GROUP BY 1, 2 ORDER BY t DESC LIMIT 60').all(Date.now() - RECENT_MS) as Record<string, unknown>[]).map(
     (r) => ({ provider: r.provider as 'claude', model: String(r.model), tokens: Number(r.t) }),
   );

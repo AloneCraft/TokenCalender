@@ -565,4 +565,5 @@ export const de: Messages = {
   'plan.cmp.none': 'Es gibt noch keine zwei Tarifzeiträume zum Vergleichen.',
   'plan.cmp.tentative': 'Vorläufig',
   'src.updateFailed': 'Die Änderung konnte nicht übernommen werden. Versuchen Sie es nach dem Import erneut.',
+  'bridge.note.waitingForUsage': 'Die Verknüpfung ist eingerichtet. Die offizielle Auslastung erscheint hier, sobald Claude Code sie sendet.',
 };

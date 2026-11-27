@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appendFileSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
@@ -58,6 +58,11 @@ describe('M: ファイルの変化への対応', () => {
     expect(total()).toBe(30);
     const cur = db.prepare('SELECT offset, size FROM file_cursors').get() as { offset: number; size: number };
     expect(cur.offset).toBe(cur.size);
+    const eng3 = new IngestEngine(db, () => defs);
+    const processFile = vi.spyOn(eng3, 'processFileNow');
+    await eng3.scanAll();
+    expect(processFile).not.toHaveBeenCalled();
+    expect(total()).toBe(30);
   });
 
   it('破損行は飛ばして数を記録し、続きを読む', async () => {

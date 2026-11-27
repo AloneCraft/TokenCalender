@@ -25,6 +25,7 @@ import type {
   DayDetailResponse,
   CurrentChat,
   EstimateView,
+  LatestObservation,
   QuotaOverview,
   RecentResponse,
   RecentUsage,
@@ -660,7 +661,7 @@ export class QueryService {
               usedPercent: lastRow.used_percent == null ? null : Number(lastRow.used_percent),
               resetsAtMs: lastRow.resets_at == null ? null : Number(lastRow.resets_at),
               observedAtMs: Number(lastRow.observed_at),
-              source: lastRow.source as 'codex_log',
+              source: lastRow.source as LatestObservation['source'],
               planType: (lastRow.plan_type as string | null) ?? null,
               stale: now - Number(lastRow.observed_at) > STALE_AFTER_MS,
             }
@@ -675,6 +676,10 @@ export class QueryService {
     }[];
     const statusMap = new Map(statusRows.map((r) => [r.source, r]));
     const hasCodexLog = windows.some((w) => w.provider === 'codex' && w.latest?.source === 'codex_log');
+    const latestClaude = windows.reduce<number | null>((latest, w) => w.latest?.source === 'claude_statusline'
+      ? Math.max(latest ?? 0, w.latest.observedAtMs) : latest, null);
+    const claudeStatus = statusMap.get('claude_statusline');
+    const claudeReceiving = latestClaude !== null && (!claudeStatus || claudeStatus.status === 'no_data' || claudeStatus.status === 'ok');
     const sources: QuotaOverview['sources'] = [
       {
         source: 'codex_log',
@@ -684,9 +689,9 @@ export class QueryService {
       },
       {
         source: 'claude_statusline',
-        status: (statusMap.get('claude_statusline')?.status as QuotaOverview['sources'][number]['status']) ?? 'not_configured',
-        detail: statusMap.get('claude_statusline')?.detail ?? null,
-        updatedAt: statusMap.get('claude_statusline')?.updated_at ?? null,
+        status: claudeReceiving ? 'ok' : (claudeStatus?.status as QuotaOverview['sources'][number]['status']) ?? 'not_configured',
+        detail: claudeReceiving ? null : claudeStatus?.detail ?? null,
+        updatedAt: claudeReceiving ? latestClaude : claudeStatus?.updated_at ?? null,
       },
       { source: 'codex_app_server', status: 'unsupported', detail: 'not_implemented_unverified', updatedAt: null },
     ];
@@ -864,7 +869,55 @@ export class QueryService {
     return this.loadPriced(filter, req.pricingMode);
   }
 
+  private analysisBuckets(req: AnalysisRequest): Bucket[] {
+    const step = Math.max(5, req.stepMinutes) * 60000;
+    const day = DateTime.fromMillis(req.fromMs, { zone: req.zone }).startOf('day');
+    return step >= DAY
+      ? dayBuckets(day.toISODate()!, Math.ceil((req.toMs - req.fromMs) / DAY), req.zone)
+      : fixedBuckets(day.toMillis(), step, req.fromMs, req.toMs, 'a');
+  }
+
+  private analysisFromIntervals(req: AnalysisRequest, buckets: Bucket[]): AnalysisSeries | null {
+    if (buckets[0]?.startMs !== req.fromMs || buckets.at(-1)?.endMs !== req.toMs ||
+        buckets.some((b) => b.startMs % AGG_BUCKET_MS !== 0 || b.endMs % AGG_BUCKET_MS !== 0) ||
+        this.needsRowPricing(req.pricingMode)) return null;
+    // 未計算の金額を含む期間は、従来どおりイベントごとに料金を補ってから集計する。
+    if (this.db.prepare('SELECT 1 FROM usage_events WHERE cost_nano IS NULL AND ts >= ? AND ts < ? LIMIT 1').get(req.fromMs, req.toMs)) return null;
+
+    const cacheRatio = req.chartId === 'cache_ratio';
+    const dimension = cacheRatio ? 'none' : req.dimension;
+    const filter = this.eventFilter(req, req.fromMs, req.toMs);
+    const grouped = bucketStats(this.db, filter, buckets, dimension);
+    const keys = new Set<string>();
+    let periodTotal = 0;
+    let unpricedTokens = 0;
+    const series = grouped.buckets.map((bucket, i) => {
+      const { total } = bucket;
+      const value = statValue(total, req.measure);
+      periodTotal += value;
+      unpricedTokens += total.unpricedTokens;
+      const startMs = buckets[i]!.startMs;
+      if (cacheRatio) {
+        const input = total.input + total.cacheRead + total.cacheWrite;
+        return { startMs, total: input > 0 ? total.cacheRead / input : NaN, byDim: {} };
+      }
+      const splitTokens = dimension === 'token_type' && req.measure !== 'cost' && req.measure !== 'events';
+      const byDim = splitTokens && total.events > 0
+        ? { input: total.input, cache_read: total.cacheRead, cache_write: total.cacheWrite, output: total.output }
+        : Object.fromEntries([...bucket.byDim].map(([key, stats]) => [dimension === 'token_type' ? 'mixed' : key, statValue(stats, req.measure)]));
+      for (const key of Object.keys(byDim)) keys.add(key);
+      return { startMs, total: value, byDim };
+    });
+    return { buckets: series, dimensionKeys: [...keys], periodTotal, unpricedTokens };
+  }
+
   analysis(req: AnalysisRequest): AnalysisSeries {
+    const timeSeries = req.chartId === 'bars' || req.chartId === 'share' || req.chartId === 'cache_ratio';
+    const buckets = timeSeries ? this.analysisBuckets(req) : [];
+    if (timeSeries) {
+      const result = this.analysisFromIntervals(req, buckets);
+      if (result) return result;
+    }
     const rows = this.loadForAnalysis(req);
     const unpricedTokens = rows.filter((r) => !r.priced).reduce((s, r) => s + r.total, 0);
     const prefix = new PrefixSum(rows, req.measure);
@@ -904,9 +957,6 @@ export class QueryService {
       const sorted = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30);
       return { buckets: sorted.map(([, v], i) => ({ startMs: i, total: v, byDim: {} })), dimensionKeys: sorted.map(([k]) => k), periodTotal, unpricedTokens };
     }
-    const step = Math.max(5, req.stepMinutes) * 60000;
-    const anchor = DateTime.fromMillis(req.fromMs, { zone: req.zone }).startOf('day').toMillis();
-    const buckets = step >= DAY ? dayBuckets(DateTime.fromMillis(req.fromMs, { zone: req.zone }).toISODate()!, Math.ceil((req.toMs - req.fromMs) / DAY), req.zone) : fixedBuckets(anchor, step, req.fromMs, req.toMs, 'a');
     if (req.chartId === 'cache_ratio') {
       const inp = aggregateBuckets(rows, buckets, 'input', 'none');
       const cr = aggregateBuckets(rows, buckets, 'cache_read', 'none');

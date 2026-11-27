@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { api } from '../api.ts';
 import { commonFilter, useApp } from '../state.ts';
 import { useT } from '../i18n/index.ts';
 import { Seg } from '../components/Seg.tsx';
 import { useBusy } from '../busy.ts';
+import { useQueryRefresh } from '../useQueryRefresh.ts';
 import { TimelineChart } from '../components/TimelineChart.tsx';
 import { fmtMeasure, fmtTokens, windowKeyLabel } from '../format.ts';
-import type { Measure, TimelineGranularity, TimelineResponse } from '../../shared/api.ts';
+import type { TimelineGranularity } from '../../shared/api.ts';
 
 type Kind = 'days' | 'five_hour' | 'calendar_week';
 
@@ -21,40 +22,26 @@ export function TimelinePage() {
   const [m5, setM5] = useState(40);
   const [weeks, setWeeks] = useState(26);
   const [overlay, setOverlay] = useState(true);
-  // 結果を求めたときの測る値で描画する（切り替え直後に古い結果を新しい書式で見せない）
-  const [data, setData] = useState<(TimelineResponse & { measure: Measure }) | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  useBusy('timeline', loading);
-
   const provider = filters.provider;
   const w5h = provider !== 'both' ? (quota?.windows.find((w) => w.provider === provider && w.windowMinutes === 300)?.key ?? null) : null;
   const wWeek = filters.window ?? (provider !== 'both' ? (quota?.windows.find((w) => w.provider === provider && w.windowMinutes === 10080)?.key ?? null) : null);
 
-  useEffect(() => {
-    let alive = true;
+  const read = useCallback(async () => {
     const granularity: TimelineGranularity =
       kind === 'days' ? { kind: 'days', n, m } : kind === 'five_hour' ? { kind: 'five_hour', m: m5 } : { kind: 'calendar_week', weeks };
-    setError(null);
-    setLoading(true);
-    api()
-      .timeline({
-        ...commonFilter(app),
-        granularity,
-        measure: filters.measure,
-        dimension: filters.dimension,
-        window: kind === 'five_hour' ? w5h : wWeek,
-        overlayWindow: kind === 'five_hour' && overlay ? wWeek : null,
-        weekStart: settings.weekStart,
-      })
-      .then((d) => alive && setData({ ...d, measure: filters.measure }))
-      .catch((e) => alive && setError(String(e)))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-
-  }, [kind, n, m, m5, weeks, overlay, filters, dataVersion, w5h, wWeek, settings.weekStart, settings.pricingMode, app.zone]);
+    const result = await api().timeline({
+      ...commonFilter(app),
+      granularity,
+      measure: filters.measure,
+      dimension: filters.dimension,
+      window: kind === 'five_hour' ? w5h : wWeek,
+      overlayWindow: kind === 'five_hour' && overlay ? wWeek : null,
+      weekStart: settings.weekStart,
+    });
+    return { ...result, measure: filters.measure };
+  }, [kind, n, m, m5, weeks, overlay, filters, w5h, wWeek, settings.weekStart, settings.pricingMode, settings.demo, app.zone]);
+  const { data, error, loading } = useQueryRefresh(read, dataVersion);
+  useBusy('timeline', loading);
 
   return (
     <div className="stack">

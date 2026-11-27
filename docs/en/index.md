@@ -6,15 +6,22 @@ lang: en
 
 [日本語](../) · [GitHub repository](https://github.com/AloneCraft/TokenCalender) · [**Download (Windows)**](https://github.com/AloneCraft/TokenCalender/releases/latest)
 
-> Install: get `Token-Calendar-Setup-x.y.z.exe` from Releases and run it. If Windows shows "Windows protected your PC", choose "More info" → "Run anyway" (the installer is not code-signed).
+Token Calendar is a desktop app for tracking Claude Code and OpenAI Codex usage from your local logs. It shows token use in calendars and charts, plus the remaining quota and reset time for limits with official observations.
 
-Token Calendar is a desktop app that helps you **get the most out of your Claude Code and OpenAI Codex subscription limits**. From your local logs and the official usage rates, it answers:
+## Quick start
 
-- How much of the weekly limit is left?
-- At the current pace, when will I hit the limit?
-- How much can I still use today?
-- How many more requests can I make with my current model and effort?
-- Which model and effort use up the limit fastest?
+1. Download and run `Token-Calendar-Setup-x.y.z.exe` from **Assets** on [GitHub Releases](https://github.com/AloneCraft/TokenCalender/releases/latest). The Windows installer includes the runtime.
+2. Open Token Calendar. It automatically imports Claude Code and Codex logs from their default locations. The banner at the top shows progress on the first import.
+3. Open **Calendar** to see daily usage. Select a day to see its breakdown by time of day and model.
+
+This guide covers the current development version. [GitHub Releases](https://github.com/AloneCraft/TokenCalender/releases/latest) lists the published installer version.
+
+| What you want to check | Where to look |
+| --- | --- |
+| Remaining quota and the next reset | [Limits](#limits-home-screen) |
+| How much you used each day | [Calendar and Timeline](#calendar-timeline-analysis-estimate) |
+| Usage over a date range or by model | [Using Analysis](#using-analysis) |
+| Usage history or official quota is missing | [FAQ](#faq) |
 
 > All screenshots in this guide use **demo mode (fictional data)**. They are not real usage.
 
@@ -26,6 +33,7 @@ Token Calendar is a desktop app that helps you **get the most out of your Claude
 4. [Simulator](#simulator)
 5. [Rates](#rates)
 6. [Calendar, Timeline, Analysis, Estimate](#calendar-timeline-analysis-estimate)
+   - [Using Analysis](#using-analysis)
 7. [Settings](#settings)
 8. [Getting Claude's official usage rate](#getting-claudes-official-usage-rate)
 9. [FAQ](#faq)
@@ -64,9 +72,9 @@ npm ci && node node_modules/electron/install.js && npm run start
 
 ### First import
 
-On first start, the app reads all Claude Code and Codex logs on your computer and shows progress at the top. With about 27 GB of logs this takes about 3–4 minutes. Newest logs are read first, so recent usage appears quickly.
+On first start, the app reads supported logs from the locations it detects, starting with the newest files. The banner at the top shows progress. Import time depends on the volume of logs and the speed of your storage.
 
-After that, the app remembers where it stopped reading, so it catches up in seconds. While you work, new log entries appear on screen within about a second.
+On later launches, the app loads saved usage and quota observations from SQLite and imports new entries in the background. It skips imported files whose size and modification time are unchanged, and resumes reading appended files from the previous position. Saved history remains available after an original log is moved or deleted.
 
 Your original logs are only read, never changed or deleted, and never sent anywhere.
 
@@ -150,8 +158,19 @@ Only periods where one combination made up at least 85% of usage are used, becau
 
 ![Timeline](../images/en/timeline.png)
 
-- **Analysis**: charts such as weekday × hour, cache read ratio and session size. Chart data can be exported as CSV / JSON.
+- **Analysis** shows usage, usage share, and other patterns for a selected period. [Using Analysis](#using-analysis)
 - **Estimate**: official usage overlaid with log usage, and an estimate of the whole weekly window in tokens and API cost equivalent, with the intervals used and excluded (with reasons).
+
+### Using Analysis
+
+To compare daily Claude Code and Codex usage, follow these steps.
+
+1. Open **Analysis**. In the toolbar, select **Both**, **Tokens**, and **By provider**. Choose **API cost equivalent** to see the estimated API cost.
+2. Select **Usage per interval**, choose a start and end date, and set the step to **1 day**.
+3. Use the toolbar to filter by model or project. When the query completes, the chart and its period total appear.
+4. Choose the chart's export button to save the data as CSV.
+
+The chart area shows a loading indicator during the first calculation. A completed result can appear while the background import is still running, then update as more data arrives.
 
 ## Settings
 
@@ -159,7 +178,7 @@ Only periods where one combination made up at least 85% of usage are used, becau
 
 | Item | Description |
 | --- | --- |
-| Language | "Follow OS language" (Japanese on a Japanese OS, otherwise English), Japanese, or English |
+| Language | Follow the OS language or pick one from the list. The app uses English when the OS language is unsupported |
 | Time zone / week start | Day boundaries and calendar layout |
 | Currency / exchange rate | Display of the API cost equivalent (USD / JPY) |
 | Amount to keep at reset | Suggested: 10% for safety, 5% for balance, 0–2% to use it all |
@@ -178,6 +197,14 @@ Codex writes the official usage rate into its logs, so it is imported automatica
 Until an official value exists, Claude's remaining amount and forecasts are shown as unknown. The app never invents numbers.
 
 ## FAQ
+
+### Claude Code or Codex history is missing
+
+Open **Sources** and check the provider's folder and its status. For logs stored elsewhere, use **Add folder**. For Claude Code, select `projects` or its parent configuration folder. For Codex, select the `CODEX_HOME` folder containing `sessions`. If the files are present and the history is still missing, choose **Rescan**.
+
+### Claude tokens appear, but the official quota is missing
+
+Token counts come from local logs. Official usage comes from the status line link or manual entry. A configured link displays the official value as soon as Claude Code sends it. You can enter the value from the official usage page while you wait. [Set up the status line link or enter a value manually](#getting-claudes-official-usage-rate)
 
 **Some numbers show "—" or "Unknown".**
 There is no official usage rate yet, or not enough intervals for an estimate. Estimates appear as you keep using the tools.

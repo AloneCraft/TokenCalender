@@ -201,4 +201,22 @@ describe('分析の図は、SQL でまとめて読む経路と、1件ずつ読�
     expect(fast.periodTotal).toBe(slow.periodTotal);
     expect(fast.buckets.filter((b) => b.total).map((b) => [b.startMs, b.total])).toEqual(slow.buckets.filter((b) => b.total).map((b) => [b.startMs, b.total]));
   });
+
+  it('分析では日付の境界を守り、保存済み料金がない既存イベントも換算できる', () => {
+    const db = memoryDb();
+    const boundary = DateTime.fromISO('2026-11-03', { zone: Z }).toMillis();
+    new WriteRepo(db).upsertEvents([
+      ev('before', '2026-11-02T23:59:59.999', 1_000_000),
+      ev('at', '2026-11-03T00:00:00', 2_000_000),
+      ev('outside', '2026-11-04T00:00:00', 4_000_000),
+    ], 1);
+    const svc = new QueryService(db);
+    const req = { ...filter, chartId: 'bars' as const, measure: 'cost' as const, dimension: 'provider' as const, stepMinutes: 1440, fromMs: boundary - 86400000, toMs: boundary + 86400000 };
+    const saved = svc.analysis(req);
+    expect(saved.buckets.map((b) => b.startMs)).toEqual([req.fromMs, boundary]);
+    expect(saved.buckets[0]!.total).toBeGreaterThan(0);
+    expect(saved.buckets[1]!.total).toBe(2 * saved.buckets[0]!.total);
+    db.prepare("UPDATE usage_events SET cost_nano = NULL, priced = NULL WHERE event_key = 'at'").run();
+    expect(svc.analysis(req)).toEqual(saved);
+  });
 });

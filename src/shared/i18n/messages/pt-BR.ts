@@ -565,4 +565,5 @@ export const ptBR: Messages = {
   'plan.cmp.none': 'Ainda não há dois períodos de plano para comparar.',
   'plan.cmp.tentative': 'Provisório',
   'src.updateFailed': 'Não foi possível aplicar a alteração. Tente de novo quando a importação terminar.',
+  'bridge.note.waitingForUsage': 'A integração está configurada. O uso oficial aparecerá aqui quando o Claude Code enviá-lo.',
 };

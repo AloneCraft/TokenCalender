@@ -1,16 +1,18 @@
 // 利用枠ダッシュボード: 最初に見る画面。「あと何%・いつまで・今日どれだけ・あと何回」に答える。
 // 公式観測値・ローカルログからの値・推定を、見出しと札で区別して表示する。
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.ts';
 import { useApp } from '../state.ts';
 import { useT } from '../i18n/index.ts';
 import { EChart, type EChartsOption } from '../components/EChart.tsx';
 import { Loading } from '../components/Loading.tsx';
+import { QuotaPanel } from '../components/QuotaPanel.tsx';
 import { CurrentChats } from '../components/CurrentChats.tsx';
 import { Icon, type IconName } from '../components/Icons.tsx';
 import { BarGauge, RatioCell, RingGauge, type Tone } from '../components/Gauge.tsx';
 import { useBusy } from '../busy.ts';
+import { useQueryRefresh } from '../useQueryRefresh.ts';
 import { fmtAgo, fmtDate, fmtDateTimeWd, fmtDuration, fmtInt, fmtPct, fmtRange, groupLabel, windowName } from '../format.ts';
 import type { Band, PlanOverview, PlanWindow, ProviderPlan, SimulateResult } from '../../shared/api.ts';
 import type { Page } from '../App.tsx';
@@ -27,27 +29,23 @@ function bandText(b: Band | null | undefined, digits = 0, unit = ''): string {
 export function DashboardPage({ onNavigate }: { onNavigate: (p: Page) => void }) {
   const app = useApp();
   const t = useT();
-  const [data, setData] = useState<PlanOverview | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    api()
-      .planOverview({ zone: app.zone })
-      .then((d) => alive && (setData(d), setError(null)))
-      .catch((e: unknown) => alive && setError(String((e as Error)?.message ?? e)));
-    return () => {
-      alive = false;
-    };
-  }, [app.slowVersion, app.zone, app.settings.reservePct, app.settings.budgetWeekdayWeights, app.settings.demo]);
+  const read = useCallback(() => api().planOverview({ zone: app.zone }), [app.zone, app.settings.reservePct, app.settings.budgetWeekdayWeights, app.settings.demo]);
+  const { data, error } = useQueryRefresh(app.quotaLoading ? null : read, app.slowVersion);
 
   useBusy('dashboard', !data && !error);
-  if (error) return <div className="note warn">{t('common.error')}: {error}</div>;
-  if (!data) return <Loading block />;
+  if (!data) {
+    return (
+      <div className="stack">
+        {app.quota && <QuotaPanel onOpenEstimate={() => onNavigate('estimate')} showEstimate={false} />}
+        {error ? <div className="note warn">{t('common.error')} · {error}</div> : <Loading block />}
+      </div>
+    );
+  }
 
   const bindingWin = data.binding ? data.windows.find((w) => w.key === data.binding!.key) : null;
   return (
     <div className="stack">
+      {error && <div className="note warn">{t('common.error')} · {error}</div>}
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
         <h1 style={{ margin: 0, fontSize: 20 }}>{t('dash.title')}</h1>
         <span className="faint">
@@ -101,7 +99,10 @@ function ProviderSection({ plan, windows, reservePct, onNavigate }: { plan: Prov
       <section className="card stack" aria-label={name}>
         <h2>{name}</h2>
         <p>{t('dash.noOfficial')}</p>
-        <p className="muted">{plan.provider === 'claude' ? t('dash.noOfficial.claude') : t('dash.noOfficial.codex')}</p>
+        <p className="muted">{plan.provider === 'claude'
+          ? t(app.quota?.sources.some((s) => s.source === 'claude_statusline' && s.status === 'no_data')
+            ? 'bridge.note.waitingForUsage' : 'dash.noOfficial.claude')
+          : t('dash.noOfficial.codex')}</p>
         {plan.rates.usageMix.length > 0 && (
           <p className="muted">
             {t('dash.recentModel')}: <strong>{groupLabel(plan.currentGroup)}</strong>

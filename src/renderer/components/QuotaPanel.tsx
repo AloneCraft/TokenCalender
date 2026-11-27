@@ -1,33 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { api } from '../api.ts';
 import { useApp } from '../state.ts';
 import { useT } from '../i18n/index.ts';
 import { fmtAgo, fmtDateTime, fmtDuration, fmtMoney, fmtPct, fmtRange, fmtTokens, roundSig, windowName } from '../format.ts';
-import type { EstimateView } from '../../shared/api.ts';
 import { PaceBar } from './Gauge.tsx';
 import { Icon } from './Icons.tsx';
+import { useQueryRefresh } from '../useQueryRefresh.ts';
 
-export function QuotaPanel({ onOpenEstimate }: { onOpenEstimate: () => void }) {
+export function QuotaPanel({ onOpenEstimate, showEstimate = true }: { onOpenEstimate: () => void; showEstimate?: boolean }) {
   const { quota, filters, zone, settings, money, slowVersion } = useApp();
   const t = useT();
-  const [est, setEst] = useState<EstimateView | null>(null);
   const now = Date.now();
   const windows = (quota?.windows ?? []).filter((w) => (filters.provider === 'both' || w.provider === filters.provider) && w.windowKind !== 'unknown');
   const primary = windows.find((w) => w.key === filters.window) ?? windows.find((w) => w.windowMinutes === 10080) ?? null;
 
-  useEffect(() => {
-    let alive = true;
-    if (!primary) {
-      setEst(null);
-      return;
-    }
-    void api()
-      .estimate({ windowKey: primary.key, pricingMode: settings.pricingMode })
-      .then((e) => alive && setEst(e));
-    return () => {
-      alive = false;
-    };
-  }, [primary?.key, settings.pricingMode, slowVersion]);
+  const key = primary?.key;
+  const readEstimate = useCallback(() => api().estimate({ windowKey: key!, pricingMode: settings.pricingMode }), [key, settings.pricingMode, settings.demo]);
+  const { data: estimate } = useQueryRefresh(showEstimate && key ? readEstimate : null, slowVersion);
+  const est = estimate?.windowKey === key ? estimate : null;
 
   return (
     <section className="card" aria-labelledby="quota-h">

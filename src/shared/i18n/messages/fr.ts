@@ -565,4 +565,5 @@ export const fr: Messages = {
   'plan.cmp.none': 'Pas encore deux périodes d’offre à comparer.',
   'plan.cmp.tentative': 'Provisoire',
   'src.updateFailed': 'Impossible d’appliquer la modification. Réessayez une fois l’importation terminée.',
+  'bridge.note.waitingForUsage': 'Le lien est configuré. Le taux officiel apparaîtra ici dès que Claude Code le transmettra.',
 };

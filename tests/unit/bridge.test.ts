@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bridgePaths, installBridge, previewBridge, uninstallBridge } from '../../src/main/claudeBridge.ts';
+import { bridgeConfiguration, bridgePaths, installBridge, previewBridge, uninstallBridge } from '../../src/main/claudeBridge.ts';
 import { parseBridgeLine } from '../../src/core/quota/claudeStatusline.ts';
 import { makeTempDir, removeDir } from './helpers.ts';
 
@@ -62,6 +62,21 @@ describe('O: Claude Code の設定を同意なしに変えない', () => {
     const p = bridgePaths(join(dir, 'data'), {}, home);
     expect(installBridge(p).ok).toBe(false);
     expect(readFileSync(settingsPath, 'utf8')).toBe('{ broken');
+  });
+
+  it('連携の設定と最初の利用率の受信は別の状態になる', () => {
+    const p = bridgePaths(join(dir, 'data with spaces'), {}, home);
+    expect(bridgeConfiguration(p).status).toBe('not_configured');
+    expect(installBridge(p, 1000).ok).toBe(true);
+    expect(bridgeConfiguration(p)).toEqual({ status: 'no_data', detail: 'bridge.note.waitingForUsage' });
+    const preview = previewBridge(p);
+    expect(preview.needsRepair).toBe(false);
+    if (process.platform === 'win32') {
+      expect(preview.currentStatusLine).toMatchObject({ command: expect.stringContaining(p.scriptPath.replace(/\\/g, '/')) });
+    }
+    unlinkSync(p.scriptPath);
+    expect(bridgeConfiguration(p).status).toBe('failed');
+    expect(previewBridge(p).needsRepair).toBe(true);
   });
 });
 

@@ -32,6 +32,7 @@ export interface AppCtx {
   setFilters: (f: Partial<Filters>) => void;
   status: AppStatus | null;
   quota: QuotaOverview | null;
+  quotaLoading: boolean;
   /** データが変わるたびに増える（再取得の合図） */
   dataVersion: number;
   /** 重い集計（状態表示・推定）用の合図。最短30秒に1回だけ増える */

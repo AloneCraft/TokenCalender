@@ -268,7 +268,8 @@ function createWindow(): void {
       spellcheck: false,
     },
   });
-  win.once('ready-to-show', () => win?.show());
+  // 通し試験は別プロファイルのウィンドウを非表示のまま操作する。
+  if (process.env.TOKEN_CALENDAR_TEST_HIDDEN !== '1') win.once('ready-to-show', () => win?.show());
   win.webContents.setWindowOpenHandler(({ url }) => {
     try {
       void shell.openExternal(v.externalUrl(url));

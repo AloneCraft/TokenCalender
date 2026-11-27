@@ -560,4 +560,5 @@ export const zhHans: Messages = {
   'plan.cmp.none': '还没有可比较的套餐时期。',
   'plan.cmp.tentative': '暂定',
   'src.updateFailed': '无法应用更改。请在导入结束后重试。',
+  'bridge.note.waitingForUsage': '连接已配置。Claude Code 发送官方用量后会自动显示在这里。',
 };

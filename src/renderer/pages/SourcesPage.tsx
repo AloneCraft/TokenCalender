@@ -200,7 +200,7 @@ export function SourcesPage({ progress }: { progress: IngestStatus | null }) {
                   <span className={`badge ${s.status === 'ok' ? 'ok' : s.status === 'failed' ? 'danger' : ''}`}>{s.status}</span>
                 </td>
                 <td className="faint">
-                  {s.source === 'codex_app_server' ? t('src.appServerNote') : (s.detail ?? '')}
+                  {s.source === 'codex_app_server' ? t('src.appServerNote') : s.detail ? t(s.detail) : ''}
                   {s.updatedAt ? ` · ${fmtAgo(s.updatedAt, now)}` : ''}
                 </td>
               </tr>
@@ -216,7 +216,7 @@ export function SourcesPage({ progress }: { progress: IngestStatus | null }) {
           <button className="btn" onClick={() => void api().bridgePreview().then(setPreview)}>
             {t('bridge.preview')}
           </button>
-          {preview && !preview.installed && (
+          {preview && (!preview.installed || preview.needsRepair) && (
             <button
               className="btn primary"
               onClick={() =>

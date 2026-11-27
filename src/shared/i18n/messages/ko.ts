@@ -560,4 +560,5 @@ export const ko: Messages = {
   'plan.cmp.none': '비교할 수 있는 요금제 기간이 아직 없습니다.',
   'plan.cmp.tentative': '잠정',
   'src.updateFailed': '변경하지 못했습니다. 수집이 끝난 뒤 다시 시도하세요.',
+  'bridge.note.waitingForUsage': '연동이 설정되었습니다. Claude Code가 공식 사용률을 보내면 여기에 자동으로 표시됩니다.',
 };
