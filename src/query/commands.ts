@@ -155,7 +155,7 @@ export function handleCommand(method: string, params: unknown, ctx: CommandConte
     }
     case 'addSource': {
       const o = params as Record<string, unknown>;
-      const provider = v.oneOf(o?.provider, 'provider', ['claude', 'codex'] as const);
+      const provider = v.oneOf(o?.provider, 'provider', ['claude', 'codex', 'gemini'] as const);
       const path = v.str(o?.path, 'path', 1024);
       const cur = readSettings(db).extraSources;
       if (!cur.some((e) => e.provider === provider && e.path.toLowerCase() === path.toLowerCase())) {
@@ -200,7 +200,7 @@ function status(ctx: CommandContext): Omit<AppStatus, 'ingest' | 'dbPath'> {
       .all() as Record<string, unknown>[]
   ).map((r) => ({
     sourceId: String(r.source_id),
-    provider: r.provider as 'claude' | 'codex',
+    provider: r.provider as 'claude' | 'codex' | 'gemini',
     kind: String(r.kind),
     label: (r.label as string | null) ?? null,
     rootPath: String(r.root_path),
@@ -226,7 +226,7 @@ function status(ctx: CommandContext): Omit<AppStatus, 'ingest' | 'dbPath'> {
   const accountsFromEvents = target.prepare('SELECT DISTINCT provider, account_key FROM sessions WHERE account_key IS NOT NULL').all() as Record<string, unknown>[];
   const labels = new Map((db.prepare('SELECT account_key, label FROM accounts').all() as Record<string, unknown>[]).map((r) => [String(r.account_key), (r.label as string | null) ?? null]));
   const windows = listWindows(target);
-  const acctSet = new Map<string, 'claude' | 'codex'>();
+  const acctSet = new Map<string, 'claude' | 'codex' | 'gemini'>();
   for (const a of accountsFromEvents) acctSet.set(String(a.account_key), a.provider as 'claude');
   for (const w of windows) if (w.accountKey) acctSet.set(w.accountKey, w.provider);
   return {
@@ -259,7 +259,7 @@ function importEvents(db: Db, params: unknown): { ok: boolean; inserted: number;
       const ts = Date.parse(String(r.ts));
       const ok =
         typeof r.event_key === 'string' &&
-        (r.provider === 'claude' || r.provider === 'codex') &&
+        (r.provider === 'claude' || r.provider === 'codex' || r.provider === 'gemini') &&
         Number.isFinite(ts) &&
         ['input_uncached', 'cache_read', 'cache_write', 'output', 'total_tokens'].every((k) => typeof r[k] === 'number' && (r[k] as number) >= 0);
       if (!ok) {

@@ -11,7 +11,7 @@ import type { Provider } from '../core/model/types.ts';
 import { shortHash } from '../core/util/hash.ts';
 
 export type SourceKind = 'auto' | 'manual' | 'wsl' | 'bridge';
-export type SourceRole = 'claude_projects' | 'codex_sessions' | 'codex_archived' | 'claude_statusline';
+export type SourceRole = 'claude_projects' | 'codex_sessions' | 'codex_archived' | 'claude_statusline' | 'gemini_db' | 'gemini_statusline';
 
 export interface SourceDef {
   sourceId: string;
@@ -64,6 +64,10 @@ export function defaultSourceDefs(env: NodeJS.ProcessEnv = process.env, home: st
   }
   add({ provider: 'claude', kind: 'auto', role: 'claude_projects', rootPath: join(home, '.claude', 'projects'), label: 'Claude Code（~/.claude）' });
   add({ provider: 'claude', kind: 'auto', role: 'claude_projects', rootPath: join(home, '.config', 'claude', 'projects'), label: 'Claude Code（~/.config/claude）' });
+  for (const name of ['antigravity', 'antigravity-ide', 'antigravity-cli']) {
+    add({ provider: 'gemini', kind: 'auto', role: 'gemini_db', rootPath: join(home, '.gemini', name, 'conversations'), label: 'Gemini · ' + name });
+  }
+  add({ provider: 'gemini', kind: 'bridge', role: 'gemini_statusline', rootPath: join(home, '.gemini', 'antigravity-cli', 'token-calendar'), label: 'Gemini · Antigravity CLI (quota)' });
   const codexHome = env.CODEX_HOME && env.CODEX_HOME.trim() ? env.CODEX_HOME.trim() : join(home, '.codex');
   const homeKey = shortHash(resolve(codexHome).toLowerCase(), 12);
   add({ provider: 'codex', kind: 'auto', role: 'codex_sessions', rootPath: join(codexHome, 'sessions'), label: 'Codex（sessions）', homeKey });
@@ -73,6 +77,10 @@ export function defaultSourceDefs(env: NodeJS.ProcessEnv = process.env, home: st
 
 /** 利用者が追加した保存先。Claude は projects フォルダー、Codex は CODEX_HOME を指定する。 */
 export function manualSourceDefs(provider: Provider, path: string, kind: SourceKind = 'manual'): SourceDef[] {
+  if (provider === 'gemini') {
+    const root = basename(path) === 'conversations' ? path : join(path, 'conversations');
+    return [{ sourceId: sourceIdFor('gemini_db', root), provider, kind, role: 'gemini_db', rootPath: root, label: 'Gemini · ' + path }];
+  }
   if (provider === 'claude') {
     const root = basename(path) === 'projects' ? path : join(path, 'projects');
     return [{ sourceId: sourceIdFor('claude_projects', root), provider, kind, role: 'claude_projects', rootPath: root, label: `Claude Code（${path}）` }];
@@ -93,10 +101,20 @@ export function manualSourceDefs(provider: Provider, path: string, kind: SourceK
 }
 
 function wantedFile(role: SourceRole, name: string): { ok: boolean; compressed: boolean } {
+  if (role === 'gemini_db') return { ok: name.endsWith('.db'), compressed: false };
+  if (role === 'gemini_statusline') return { ok: name === 'quota.jsonl', compressed: false };
   if (role === 'claude_projects' || role === 'claude_statusline') return { ok: name.endsWith('.jsonl'), compressed: false };
   if (name.endsWith('.jsonl.zst')) return { ok: name.startsWith('rollout-'), compressed: true };
   if (name.endsWith('.jsonl')) return { ok: name.startsWith('rollout-'), compressed: false };
   return { ok: false, compressed: false };
+}
+
+export async function geminiMtime(path: string, main: number) {
+  const wal = await stat(path + '-wal').catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+    return null;
+  });
+  return Math.floor(Math.max(main, wal?.mtimeMs ?? 0));
 }
 
 export async function scanSource(def: SourceDef): Promise<SourceScan> {
@@ -132,7 +150,9 @@ export async function scanSource(def: SourceDef): Promise<SourceScan> {
             path: p,
             fileKey: fileKeyFor(p),
             size: s.size,
-            mtimeMs: Math.floor(s.mtimeMs),
+            mtimeMs: def.role === 'gemini_db'
+              ? await geminiMtime(p, s.mtimeMs)
+              : Math.floor(s.mtimeMs),
             compressed: w.compressed,
             isSubagent: p.includes(`${sep}subagents${sep}`) || p.includes('/subagents/'),
           });

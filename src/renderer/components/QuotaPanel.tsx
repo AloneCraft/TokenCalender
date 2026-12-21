@@ -25,14 +25,13 @@ export function QuotaPanel({ onOpenEstimate, showEstimate = true }: { onOpenEsti
       {windows.length === 0 && <div className="faint">{t('quota.noWindows')}</div>}
       {windows
         .filter((w) => w.lastObservedAt > now - 30 * 86400000)
-        .slice(0, 4)
         .map((w) => {
           const l = w.latest;
           return (
             <div key={w.key} style={{ marginBottom: 10 }}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <span>
-                  {w.provider === 'claude' ? 'Claude' : 'Codex'} {windowName(w.windowMinutes)}
+                  {w.provider === 'claude' ? 'Claude' : w.provider === 'gemini' ? 'Gemini' : 'Codex'} {windowName(w.windowMinutes)}
                   {w.limitId !== w.provider ? `（${w.limitId}）` : ''}
                 </span>
                 <span className="faint">

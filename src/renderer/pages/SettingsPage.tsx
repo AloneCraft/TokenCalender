@@ -119,6 +119,14 @@ export function SettingsPage() {
         </div>
       </div>
       <div className="card">
+        <h2>Gemini · Antigravity</h2>
+        <label className="row">
+          <input type="checkbox" checked={settings.geminiOnline} onChange={e => void updateSettings({ geminiOnline: e.target.checked })} />
+          {t('set.geminiOnline')}
+        </label>
+        <small className="muted">agy usage --json · ~/.gemini/bin</small>
+      </div>
+      <div className="card">
         <h2>{t('set.plan')}</h2>
         <div className="form-grid">
           <label htmlFor="s-cp">{t('set.claudePlan')}</label>

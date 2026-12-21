@@ -130,7 +130,7 @@ export function windowName(minutes: number | null): string {
 export function windowKeyLabel(key: string | null): string | null {
   if (!key) return null;
   const [provider, , limitId, minutes] = key.split('|');
-  const p = provider === 'claude' ? 'Claude' : provider === 'codex' ? 'Codex' : (provider ?? '');
+  const p = provider === 'claude' ? 'Claude' : provider === 'codex' ? 'Codex' : provider === 'gemini' ? 'Gemini' : (provider ?? '');
   const m = minutes && minutes !== 'x' ? Number(minutes) : null;
   return `${p} ${windowName(m)}${limitId && limitId !== provider ? ` (${limitId})` : ''}`;
 }
@@ -150,7 +150,7 @@ export function localZone(): string {
 
 /** 系列の色。色だけに頼らないよう、凡例と数値も併記する */
 const PALETTE = ['#2f7ed8', '#e07b39', '#3aa57a', '#8e6cc7', '#c9506b', '#9a8c2e', '#3a9fb8', '#7a7a7a', '#b06a3b', '#5468b5'];
-export const PROVIDER_COLOR: Record<string, string> = { claude: '#d97757', codex: '#3a7bd5' };
+export const PROVIDER_COLOR: Record<string, string> = { claude: '#d97757', codex: '#3a7bd5', gemini: '#8b5cf6' };
 
 export function colorFor(key: string, index: number): string {
   return PROVIDER_COLOR[key] ?? PALETTE[index % PALETTE.length]!;

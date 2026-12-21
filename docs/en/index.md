@@ -1,17 +1,17 @@
 ---
 title: Token Calendar User Guide
-description: A desktop app to manage your Claude Code and Codex subscription limits with remaining amount, forecasts, daily budgets and per-model consumption rates
+description: A desktop app to manage your Claude Code, Codex and Gemini subscription limits with remaining amount, forecasts, daily budgets and per-model consumption rates
 lang: en
 ---
 
 [日本語](../) · [GitHub repository](https://github.com/AloneCraft/TokenCalender) · [**Download (Windows)**](https://github.com/AloneCraft/TokenCalender/releases/latest)
 
-Token Calendar is a desktop app for tracking Claude Code and OpenAI Codex usage from your local logs. It shows token use in calendars and charts, plus the remaining quota and reset time for limits with official observations.
+Token Calendar is a desktop app for tracking Claude Code, OpenAI Codex and Gemini (Antigravity) usage from your local logs. It shows token use in calendars and charts, plus the remaining quota and reset time for limits with official observations.
 
 ## Quick start
 
 1. Download and run `Token-Calendar-Setup-x.y.z.exe` from **Assets** on [GitHub Releases](https://github.com/AloneCraft/TokenCalender/releases/latest). The Windows installer includes the runtime.
-2. Open Token Calendar. It automatically imports Claude Code and Codex logs from their default locations. The banner at the top shows progress on the first import.
+2. Open Token Calendar. It automatically imports Claude Code, Codex and Gemini logs from their default locations. The banner at the top shows progress on the first import.
 3. Open **Calendar** to see daily usage. Select a day to see its breakdown by time of day and model.
 
 This guide covers the current development version. [GitHub Releases](https://github.com/AloneCraft/TokenCalender/releases/latest) lists the published installer version.
@@ -45,7 +45,7 @@ The app never mixes numbers with different evidence. Use the tag next to each nu
 
 | Tag | Meaning | Example |
 | --- | --- | --- |
-| **Official** | The usage rate published by Claude / Codex, with the time it was observed | 55% remaining |
+| **Official** | The usage rate published by Claude / Codex / Gemini, with the time it was observed | 55% remaining |
 | **Plan** | A budget computed from the official value and the reserve you choose | 14.6% left today |
 | **Estimate** | A projection from your past usage, shown as a range | 385–406 requests |
 
@@ -163,9 +163,9 @@ Only periods where one combination made up at least 85% of usage are used, becau
 
 ### Using Analysis
 
-To compare daily Claude Code and Codex usage, follow these steps.
+To compare daily Claude Code, Codex and Gemini usage, follow these steps.
 
-1. Open **Analysis**. In the toolbar, select **Both**, **Tokens**, and **By provider**. Choose **API cost equivalent** to see the estimated API cost.
+1. Open **Analysis**. In the toolbar, select **All**, **Tokens**, and **By provider**. Choose **API cost equivalent** to see the estimated API cost.
 2. Select **Usage per interval**, choose a start and end date, and set the step to **1 day**.
 3. Use the toolbar to filter by model or project. When the query completes, the chart and its period total appear.
 4. Choose the chart's export button to save the data as CSV.
@@ -227,3 +227,9 @@ In an SQLite file in the app's data folder (`%APPDATA%\Token Calendar` on Window
 - Rates for the 5-hour window only make sense if that window is recorded (some Codex plans do not report it).
 - Notifications, plan comparison and after-the-fact evaluation of forecasts are not available yet.
 - Verified on Windows 11 (x64). macOS and Linux builds are configured but not verified.
+
+## Gemini in Google Antigravity
+
+The app reads Gemini generation metadata from the App, IDE and CLI conversation databases. Copies count once, under the source imported first. Select Gemini on the dashboard to see the breakdown by source. The All filter includes all three providers.
+
+To fetch missing or stale quota readings, enable Settings → Gemini · Antigravity. This option defaults to off. It uses the signed-in [official CLI](https://antigravity.google/docs/cli/commands/usage/) in `~/.gemini/bin` at most once every five minutes. Token Calendar passes no chat content or usage history to the command. Manual entry uses the percentage **used**, so enter 20% for 80% remaining.

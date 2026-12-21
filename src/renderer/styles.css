@@ -225,7 +225,7 @@ pre.code { background: var(--surface-2); border-radius: 6px; padding: 8px; font-
 @media (prefers-reduced-motion: reduce) { .ring-fg, .bg-fill, .bg-band, .bg-over, .metric, .is-alert .icon, .ring.tone-danger .ring-fg { animation: none; transition: none; } }
 
 /* ---- いまのチャット ---- */
-.chat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 10px; }
+.chat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 10px; }
 .chat-card { background: var(--tone-bg, var(--surface-2)); border: 1px solid var(--tone, var(--border)); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; animation: tc-rise 0.35s ease-out both; }
 .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .chat-verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 700; color: var(--tone); }
@@ -250,3 +250,9 @@ pre.code { background: var(--surface-2); border-radius: 6px; padding: 8px; font-
 .src-progress { margin: 6px 0; }
 .src-progress .bg-track { height: 10px; }
 .plancmp-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 150px; gap: 10px; align-items: center; font-size: 12px; }
+
+.provider-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(300px,100%),1fr)); gap: 10px; }
+.provider-tile { display: flex; flex-direction: column; align-items: stretch; gap: 8px; background: var(--surface); color: inherit; text-align: left; font: inherit; border: 1px solid var(--border); border-top-width: 3px; border-radius: var(--radius); padding: 12px; cursor: pointer; }
+.provider-tile:hover { background: var(--surface-2); }
+.quota-summary { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.quota-summary .faint { margin-left: auto; }

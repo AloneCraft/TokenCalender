@@ -2,6 +2,8 @@
 // 起動時に全体を走査し、その後はファイル監視と軽い再確認で差分を取り込む。
 
 import { parentPort, workerData } from 'node:worker_threads';
+import { readGeminiOnline } from './geminiOnline.ts';
+import { parseAgyUsage } from '../core/quota/gemini.ts';
 import { dirname } from 'node:path';
 import { watch, type FSWatcher } from 'chokidar';
 import { inTransaction, openDatabase } from '../db/database.ts';
@@ -27,7 +29,7 @@ const bridge = bridgePaths(dirname(init.bridgeDir));
 
 function sourceDefs(): SourceDef[] {
   const defs = new Map(defaultSourceDefs(process.env, logHome).map((def) => [def.sourceId, def]));
-  const extra = getSetting<{ provider: 'claude' | 'codex'; path: string }[]>(db, 'extraSources', []);
+  const extra = getSetting<{ provider: 'claude' | 'codex' | 'gemini'; path: string }[]>(db, 'extraSources', []);
   for (const e of extra) {
     for (const def of manualSourceDefs(e.provider, e.path)) {
       if (!defs.has(def.sourceId)) defs.set(def.sourceId, def);
@@ -69,10 +71,22 @@ function startWatcher(): void {
     persistent: true,
     // 元のログには触れない（読み取りのみ）
     awaitWriteFinish: false,
-    ignored: (p, stats) => !!stats?.isFile() && !/\.jsonl(\.zst)?$/i.test(p),
+    ignored: (p, stats) => !!stats?.isFile() && !/\.(jsonl(\.zst)?|db(-wal)?)$/i.test(p),
   });
+  const pending = new Set<string>();
   const onPath = (p: string) => {
-    void engine.processPath(p).catch(reportError);
+    if (p.endsWith('.db-wal')) p = p.slice(0, -4);
+    if (!p.endsWith('.db')) {
+      void engine.processPath(p).catch(reportError);
+      return;
+    }
+    // One generation may write many WAL frames. Coalesce without delaying indefinitely.
+    if (pending.has(p)) return;
+    pending.add(p);
+    setTimeout(() => {
+      pending.delete(p);
+      void engine.processPath(p).catch(reportError);
+    }, 500);
   };
   watcher.on('add', onPath).on('change', onPath).on('error', () => undefined);
   // 最初の走査から監視が準備できるまでに書き込まれた公式値も拾う。
@@ -99,6 +113,41 @@ async function backfillCosts(): Promise<void> {
   }
 }
 
+let nextGeminiCheck = 0;
+let queryingGemini = false;
+function onlineEnabled() {
+  return !logHome && !getSetting(db, 'demo', false) && getSetting<boolean>(db, 'geminiOnline', false) === true;
+}
+
+async function refreshGemini() {
+  if (!onlineEnabled() || queryingGemini || Date.now() < nextGeminiCheck) return;
+  const source = sourceDefs().find(d => d.role === 'gemini_statusline');
+  const settings = source && db.prepare('SELECT enabled, account_key FROM data_sources WHERE source_id=?').get(source.sourceId);
+  if (!settings?.enabled) return;
+  const local = db.prepare("SELECT max(observed_at) AS ts FROM quota_latest WHERE provider='gemini' AND account_key IS ? AND source='gemini_statusline'").get(settings.account_key ?? null);
+  if (Number(local?.ts) > Date.now() - 300000) return;
+  queryingGemini = true;
+  nextGeminiCheck = Date.now() + 300000;
+  try {
+    const stdout = await readGeminiOnline(onlineEnabled);
+    if (stdout === null || !source) return;
+    const current = db.prepare('SELECT enabled, account_key FROM data_sources WHERE source_id=?').get(source.sourceId);
+    if (!current?.enabled || current.account_key !== settings.account_key) return;
+    const now = Date.now();
+    const obs = parseAgyUsage(stdout, now, settings.account_key as string | null);
+    inTransaction(db, () => {
+      engine.repo.insertQuota(obs, now);
+      engine.repo.setQuotaSourceStatus('gemini_statusline', obs.length ? 'ok' : 'no_data', null, now);
+    });
+  } catch {
+    // CLI errors may contain account details. Only expose the failure state.
+    if (onlineEnabled()) engine.repo.setQuotaSourceStatus('gemini_statusline', 'failed', null, Date.now());
+  } finally {
+    queryingGemini = false;
+    changedPending = true;
+  }
+}
+
 let scanning = false;
 let rescanRequested = false;
 let checkingHotFiles = false;
@@ -121,6 +170,7 @@ async function scan(rebuildWatcher = false): Promise<void> {
       changedPending = true;
     }
     await engine.scanAll();
+    void refreshGemini().catch(reportError);
     port.postMessage({ type: 'progress', progress: engine.progress });
     if (!watcher || rebuildWatcher || changedPending) {
       changedPending = false;

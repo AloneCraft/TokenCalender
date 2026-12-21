@@ -36,7 +36,7 @@ export function RecentPanel() {
     <div className="recent-item" key={`${r.provider}:${r.sessionId}:${r.turnId}`} data-testid={first ? 'recent-first' : undefined}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span>
-          <span className="badge">{r.provider === 'claude' ? 'Claude' : 'Codex'}</span> <span className="num">{r.model ?? '—'}</span>
+          <span className="badge">{r.provider === 'claude' ? 'Claude' : r.provider === 'gemini' ? 'Gemini' : 'Codex'}</span> <span className="num">{r.model ?? '—'}</span>
         </span>
         <span className={`badge ${STATE_BADGE[r.state] ?? ''}`}>
           {r.state === 'running' ? <span className="live-dot" /> : <Icon name={r.state === 'recorded' ? 'check' : r.state === 'partial' ? 'alert' : 'clock'} size={12} />} {t(`recent.state.${r.state}`)}

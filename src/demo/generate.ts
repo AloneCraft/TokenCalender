@@ -42,7 +42,7 @@ export function ensureDemoDb(path: string, nowMs = Date.now()): void {
   let used = 0;
   let weekIntensity = 0.8 + r() * 0.6;
 
-  const pushEvent = (provider: 'claude' | 'codex', ts: number, i: number, session: string, turn: string, model: string, effort: string, t: { input: number; cache: number; cacheWrite: number; output: number }) => {
+  const pushEvent = (provider: 'claude' | 'codex' | 'gemini', ts: number, i: number, session: string, turn: string, model: string, effort: string, t: { input: number; cache: number; cacheWrite: number; output: number }) => {
     events.push({
       eventKey: `demo:${provider}:${ts}:${i}`,
       provider,
@@ -148,6 +148,15 @@ export function ensureDemoDb(path: string, nowMs = Date.now()): void {
       if (r() < 0.5) observe(ts + 1000);
     }
     observe(Math.min(nowMs - 60000, t + H - 60000));
+  }
+  for (let i = 0; i < 28; i++) {
+    const ts = nowMs - (i * 24 + 1) * H;
+    pushEvent('gemini', ts, n++, 'demo-gemini-' + i, 'turn-' + i, 'gemini-3.8-flash', 'high',
+      { input: 1240 + i * 23, cache: 5700, cacheWrite: 0, output: 730 });
+    quota.push({ provider: 'gemini', obsKey: 'demo-gemini-' + i, limitId: 'gemini', accountKey: null,
+      windowKind: '7d', windowMinutes: 10080, planType: 'demo', scopeModels: null, observedAtMs: ts,
+      resetsAtMs: nowMs + (3 - Math.floor((i + 3) / 7) * 7) * 24 * H, usedPercent: (7 - (i + 3) % 7) * 9,
+      precision: 1, source: 'gemini_statusline', flags: ['demo'], originRef: null });
   }
   // 直前の公式値（古い値にならないように）
   observe(nowMs - 5 * 60000);

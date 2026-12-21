@@ -61,7 +61,7 @@ export class PricingEngine {
       if (mode === 'historical') {
         if (e.effectiveFrom && tsMs < Date.parse(e.effectiveFrom)) continue;
         if (e.effectiveTo && tsMs >= Date.parse(e.effectiveTo)) continue;
-      } else if (e.effectiveTo && Date.now() >= Date.parse(e.effectiveTo)) {
+      } else if ((e.effectiveFrom && Date.now() < Date.parse(e.effectiveFrom)) || (e.effectiveTo && Date.now() >= Date.parse(e.effectiveTo))) {
         continue;
       }
       return e;
@@ -109,7 +109,7 @@ export class PricingEngine {
       nanoUsd: picoToNano(pico),
       entryId: entry.id,
       assumptions,
-      referenceOnly: entry.effectiveFrom == null,
+      referenceOnly: entry.effectiveFrom == null || input.model === 'gemini-3.8-flash-n',
     };
   }
 }

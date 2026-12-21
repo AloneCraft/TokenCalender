@@ -1,6 +1,8 @@
 // 取り込みの本体。データ元を探し、変化したファイルだけを差分で読み、DB へ保存する。
 // 1つのファイルの処理は直列に行い、同じファイルを同時に解析しない。
 
+import { GEMINI_VERSION, readGemini } from './gemini.ts';
+import { parseGeminiQuota } from '../core/quota/gemini.ts';
 import { stat } from 'node:fs/promises';
 import type { Provider } from '../core/model/types.ts';
 import { emptyParseOutput, type BillingMode, type ParseOutput } from '../core/model/types.ts';
@@ -9,7 +11,7 @@ import { CODEX_PARSER_VERSION, CodexFileParser, type CodexParserState } from '..
 import { STATUSLINE_PARSER_VERSION, parseBridgeLine } from '../core/quota/claudeStatusline.ts';
 import { inTransaction, type Db } from '../db/database.ts';
 import { WriteRepo, type FileCursor } from '../db/writeRepo.ts';
-import { fileKeyFor, rolloutBaseName, scanSource, type FileInfo, type SourceDef } from './discovery.ts';
+import { geminiMtime, fileKeyFor, rolloutBaseName, scanSource, type FileInfo, type SourceDef } from './discovery.ts';
 import { headFingerprint, readPlainLineBuffers, readZstdLineBuffers, sameHead } from './lineReader.ts';
 
 export interface IngestProgress {
@@ -159,6 +161,7 @@ export class IngestEngine {
 
   /** 監視で変化を見つけたファイルを取り込む。 */
   processPath(path: string): Promise<FileResult | null> {
+    if (path.endsWith('.db-wal')) path = path.slice(0, -4);
     return this.serial(async () => {
       const known = this.knownFiles.get(path.toLowerCase());
       let def = known?.def;
@@ -192,7 +195,8 @@ export class IngestEngine {
     for (const r of rows) {
       try {
         const s = await stat(r.path);
-        if (s.size !== r.size || Math.floor(s.mtimeMs) !== r.mtime_ms) {
+        const modified = r.path.endsWith('.db') ? await geminiMtime(r.path, s.mtimeMs) : Math.floor(s.mtimeMs);
+        if (s.size !== r.size || modified !== r.mtime_ms) {
           await this.processPath(r.path);
           n++;
         }
@@ -228,7 +232,7 @@ export class IngestEngine {
   }
 
   private makeParser(def: SourceDef, file: FileInfo, state: string | null, settings: SourceSettings): AnyParser {
-    if (def.role === 'claude_statusline') return { kind: 'statusline', accountKey: settings.accountKey, fileKey: file.fileKey };
+    if (def.role === 'claude_statusline' || def.role === 'gemini_statusline') return { kind: 'statusline', accountKey: settings.accountKey, fileKey: file.fileKey };
     if (def.provider === 'claude') {
       return {
         kind: 'claude',
@@ -267,6 +271,22 @@ export class IngestEngine {
         this.db.prepare('DELETE FROM usage_events WHERE origin_file_key = ? AND parser_version != ?').run(file.fileKey, version);
       });
     }
+    if (def.role === 'gemini_db') {
+      const batch = readGemini(file.path, file.fileKey, def.sourceId, settings.accountKey, settings.billingMode);
+      const now = this.now();
+      const stats = inTransaction(this.db, () => {
+        const saved = this.repo.applyParseOutput(batch, now);
+        this.repo.putCursor({ fileKey: file.fileKey, sourceId: def.sourceId, path: file.path, compressed: false,
+          size, mtimeMs: file.mtimeMs, offset: size, headHash: null, parserState: null, parserVersion: version,
+          badLines: batch.badLines, status: 'ok', error: null }, now);
+        return saved;
+      });
+      result.lines = batch.events.length;
+      result.badLines = batch.badLines;
+      result.inserted = stats.inserted;
+      result.updated = stats.updated;
+      return this.notifyResult(result);
+    }
     if (file.compressed) {
       // 圧縮ファイルは途中から再開できない。完了済みで変化が無ければ読まず、それ以外は最初から読む。
       if (cursor && cursor.parserVersion === version && cursor.status === 'complete' && cursor.size === size && cursor.mtimeMs === mtimeMs) {
@@ -294,7 +314,7 @@ export class IngestEngine {
       result.lines++;
       if (parser.kind === 'statusline') {
         const line = buf.toString('utf8');
-        const obs = parseBridgeLine(line, parser.accountKey, `${parser.fileKey}@${off}`);
+        const obs = (def.role === 'gemini_statusline' ? parseGeminiQuota : parseBridgeLine)(line, parser.accountKey, `${parser.fileKey}@${off}`);
         if (obs.length === 0 && line.trim()) out.badLines++;
         out.quota.push(...obs);
       } else {
@@ -353,6 +373,10 @@ export class IngestEngine {
       if (st.planType && st.sessionId) this.repo.markSessionBilling('codex', st.sessionId, 'subscription');
     }
     result.badLines = badLines;
+    return this.notifyResult(result);
+  }
+
+  private notifyResult(result: FileResult): FileResult {
     this.progress.eventsInserted += result.inserted;
     this.progress.eventsUpdated += result.updated;
     if (result.inserted + result.updated + result.quota > 0) {
@@ -370,6 +394,8 @@ function unchangedFile(cursor: FileCursor | null | undefined, file: FileInfo, ve
 }
 
 export function parserVersionFor(def: { provider: Provider; role: string }): string {
+  if (def.role === 'gemini_db') return GEMINI_VERSION;
+  if (def.role === 'gemini_statusline') return 'gemini-quota-1';
   if (def.role === 'claude_statusline') return STATUSLINE_PARSER_VERSION;
   return def.provider === 'claude' ? CLAUDE_PARSER_VERSION : CODEX_PARSER_VERSION;
 }
@@ -377,7 +403,10 @@ export function parserVersionFor(def: { provider: Provider; role: string }): str
 async function scanSingle(def: SourceDef, path: string): Promise<FileInfo | null> {
   const lower = path.toLowerCase();
   const compressed = lower.endsWith('.jsonl.zst');
-  if (!compressed && !lower.endsWith('.jsonl')) return null;
+  if (def.role === 'gemini_db') {
+    if (!lower.endsWith('.db')) return null;
+  } else if (!compressed && !lower.endsWith('.jsonl')) return null;
+  if (def.role === 'gemini_statusline' && !/[\\/]quota\.jsonl$/.test(path)) return null;
   if (def.provider === 'codex' && !/[\\/]rollout-[^\\/]+$/.test(path)) return null;
   try {
     const s = await stat(path);
@@ -386,7 +415,7 @@ async function scanSingle(def: SourceDef, path: string): Promise<FileInfo | null
       path,
       fileKey: fileKeyFor(path),
       size: s.size,
-      mtimeMs: Math.floor(s.mtimeMs),
+      mtimeMs: def.role === 'gemini_db' ? await geminiMtime(path, s.mtimeMs) : Math.floor(s.mtimeMs),
       compressed,
       isSubagent: /[\\/]subagents[\\/]/.test(path),
     };

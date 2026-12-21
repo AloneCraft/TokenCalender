@@ -2,6 +2,7 @@
 // ホストのマウス・キーボードは使わない（Electron の操作は CDP 経由）。
 
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { geminiDb } from '../fixtures/gemini.ts';
 import { LANGUAGES } from '../../src/shared/i18n/languages.ts';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -166,6 +167,33 @@ test.describe('Token Calendar', () => {
     await expect(page.getByTestId('recent-first')).toContainText('Claude', { timeout: 20000 });
     await page.getByRole('button', { name: /時系列/ }).click();
     await expect(page.locator('.page canvas').first()).toBeVisible({ timeout: 20000 });
+  });
+
+  test('Gemini の利用枠と日計を比較し、カレンダーを絞り込める', async () => {
+    env = makeEnv(true);
+    geminiDb(env.home, '', [['A', 650]]);
+    const folder = join(env.home, '.gemini', 'antigravity-cli', 'token-calendar');
+    mkdirSync(folder, {recursive:true});
+    writeFileSync(join(folder,'quota.jsonl'), JSON.stringify({
+      ts: Date.now(), quota: { 'gemini-weekly': { remaining_fraction: 0.76, reset_in_seconds: 36000 } },
+    }) + '\n');
+    ({ app, page } = await launch(env));
+    const tile = page.locator('.provider-tile').filter({hasText:'Gemini'});
+    await expect(tile).toContainText('650', {timeout:20000});
+    await expect(tile).toContainText('76%');
+    await expect(page.locator('.chat-card')).toHaveCount(3);
+    await expect(page.locator('.chat-card').first()).toContainText('Codex');
+    await page.locator('.provider-summary').screenshot({ path: join(base,'gemini-summary.png'), animations:'disabled' });
+    await page.screenshot({ path: join(base,'gemini-dashboard.png'), animations: 'disabled' });
+    await page.setViewportSize({width:850,height:720});
+    expect(await page.locator('.provider-summary').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await tile.focus();
+    await tile.press('Enter');
+    await expect(page.locator('#detail-gemini')).toBeFocused();
+    await openCalendar(page);
+    await page.getByRole('group', {name:'provider'}).getByRole('button', {name:'Gemini'}).click();
+    await expect(page.locator('.cell.today')).toContainText('650');
+    await expect(page.locator('section[aria-labelledby="quota-h"]')).toContainText('Gemini');
   });
 
   test('カレンダーに棒を描き、周期内累積と公式利用率を区別して表示する', async () => {

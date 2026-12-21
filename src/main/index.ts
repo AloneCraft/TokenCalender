@@ -77,7 +77,7 @@ function registerIpc(): void {
   handle('setSettings', async (p) => {
     const patch = v.settingsPatch(p);
     const s = await hub.call<Settings>('setSettings', patch);
-    if ('extraSources' in patch) hub.rescan();
+    if ('extraSources' in patch || 'geminiOnline' in patch) hub.rescan();
     return s;
   });
   handle('getStatus', async () => {
@@ -90,7 +90,7 @@ function registerIpc(): void {
   });
   handle('addSource', async (p) => {
     const o = (p ?? {}) as Record<string, unknown>;
-    const provider = v.oneOf(o.provider, 'provider', ['claude', 'codex'] as const);
+    const provider = v.oneOf(o.provider, 'provider', ['claude', 'codex', 'gemini'] as const);
     const path = v.str(o.path, 'path', 1024);
     if (!existsSync(path)) return { ok: false, message: 'not_found' };
     const r = await hub.call('addSource', { provider, path });

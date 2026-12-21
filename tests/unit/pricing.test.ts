@@ -9,6 +9,14 @@ const engine = new PricingEngine();
 const ts = Date.parse('2026-11-10T00:00:00Z');
 
 describe('G: 料金は重なりのない分類から一度だけ計算する', () => {
+  it('Gemini Flash は思考を含む出力とキャッシュを分け、単価切替日を守る', () => {
+    const value = { provider: 'gemini' as const, model: 'gemini-3.8-flash-n', tsMs: ts, speed: null, inferenceGeo: null,
+      tokens: T({ inputUncached: 1_000_000, cacheRead: 1_000_000, output: 1_000_000, reasoning: 300_000 }) };
+    expect(usd(engine.price(value).nanoUsd)).toBeCloseTo(4.575);
+    expect(usd(engine.price({...value,tsMs: Date.parse('2027-01-01T00:00:00Z')}).nanoUsd)).toBeCloseTo(9.15);
+    expect(engine.price({...value,model:'gemini-unknown'}).priced).toBe(false);
+  });
+
   it('Claude: 5分・1時間のキャッシュ書き込み内訳ごとの単価で計算し、総数と二重にしない', () => {
     // claude-opus-5-5: 入力 $4、5分書き込み $5、1時間書き込み $8、読み取り $0.20、出力 $20（/MTok）
     const r = engine.price({

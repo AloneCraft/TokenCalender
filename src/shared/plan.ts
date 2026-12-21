@@ -11,7 +11,7 @@ export type Confidence = 'high' | 'medium' | 'low' | 'none';
 
 export interface PlanWindow {
   key: string;
-  provider: 'claude' | 'codex';
+  provider: 'claude' | 'codex' | 'gemini';
   windowMinutes: number | null;
   planType: string | null;
   /** 公式の最新値 */
@@ -25,6 +25,7 @@ export interface PlanWindow {
   } | null;
   /** リセット予定時刻を過ぎたが、新しい公式値はまだ無い */
   resetPassedUnconfirmed: boolean;
+  sharedModels?: string;
   /** 最後の公式値より後のローカル使用量と、そこから計算した暫定の増加（ポイント） */
   local: { tokensSinceOfficial: number; addedPct: Band | null };
   /** 目標残量を引いた、使ってよい残り（ポイント） */
@@ -70,7 +71,7 @@ export interface GroupRateView {
 }
 
 export interface RatesView {
-  provider: 'claude' | 'codex';
+  provider: 'claude' | 'codex' | 'gemini';
   windowKey: string | null;
   windowMinutes: number | null;
   fromMs: number;
@@ -89,7 +90,9 @@ export interface RatesView {
 }
 
 export interface ProviderPlan {
-  provider: 'claude' | 'codex';
+  todayTokens: number;
+  todaySources: { label: string; tokens: number }[];
+  provider: 'claude' | 'codex' | 'gemini';
   rates: RatesView;
   /** 直近24時間でいちばん使った組み合わせ（「今のモデル」） */
   currentGroup: string | null;

@@ -134,7 +134,7 @@ export function DayDetail({ date, onClose }: { date: string; onClose: () => void
                     {fmtRange(fmtTime(x.startedAtMs ?? x.lastAtMs, zone), fmtTime(x.lastAtMs, zone))}
                   </td>
                   <td>
-                    {x.provider === 'claude' ? 'Claude' : 'Codex'} {x.projectLabel ?? '—'}
+                    {x.provider === 'claude' ? 'Claude' : x.provider === 'gemini' ? 'Gemini' : 'Codex'} {x.projectLabel ?? '—'}
                   </td>
                   <td>{x.model ?? '—'}</td>
                   <td className="r">{fmtTokens(x.tokens, false)}</td>

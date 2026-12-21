@@ -71,7 +71,7 @@ function zone(v: unknown): string {
 export function commonFilter(v: unknown): CommonFilter {
   const o = obj(v, 'request');
   return {
-    provider: oneOf(o.provider, 'provider', ['claude', 'codex', 'both'] as const),
+    provider: oneOf(o.provider, 'provider', ['claude', 'codex', 'gemini', 'both'] as const),
     account: str(o.account, 'account', 128),
     models: strList(o.models ?? [], 'models'),
     projects: strList(o.projects ?? [], 'projects'),
@@ -145,7 +145,7 @@ export function analysisRequest(v: unknown): AnalysisRequest {
 export function manualObservation(v: unknown): ManualObservationInput {
   const o = obj(v, 'observation');
   return {
-    provider: oneOf(o.provider, 'provider', ['claude', 'codex'] as const),
+    provider: oneOf(o.provider, 'provider', ['claude', 'codex', 'gemini'] as const),
     accountKey: o.accountKey == null ? null : str(o.accountKey, 'accountKey', 128),
     limitId: str(o.limitId, 'limitId', 64),
     windowMinutes: oneOf(o.windowMinutes, 'windowMinutes', [300, 10080] as const),
@@ -171,12 +171,12 @@ export function simulateRequest(v: unknown): SimulateRequest {
   };
 }
 
-export function ratesRequest(v: unknown): { provider: 'claude' | 'codex'; fromMs: number; toMs: number } {
+export function ratesRequest(v: unknown): { provider: 'claude' | 'codex' | 'gemini'; fromMs: number; toMs: number } {
   const o = obj(v, 'rates');
   const fromMs = num(o.fromMs, 'fromMs', 0, 8.64e15);
   const toMs = num(o.toMs, 'toMs', 0, 8.64e15);
   if (toMs <= fromMs || toMs - fromMs > 400 * 86400000) fail('range is invalid');
-  return { provider: oneOf(o.provider, 'provider', ['claude', 'codex'] as const), fromMs, toMs };
+  return { provider: oneOf(o.provider, 'provider', ['claude', 'codex', 'gemini'] as const), fromMs, toMs };
 }
 
 export function settingsPatch(v: unknown): Partial<Settings> {
@@ -190,6 +190,7 @@ export function settingsPatch(v: unknown): Partial<Settings> {
   if ('pricingMode' in o) out.pricingMode = oneOf(o.pricingMode, 'pricingMode', ['historical', 'current'] as const);
   if ('theme' in o) out.theme = oneOf(o.theme, 'theme', ['system', 'light', 'dark'] as const);
   if ('language' in o) out.language = oneOf(o.language, 'language', ['system', ...LANG_CODES] as const);
+  if ('geminiOnline' in o) out.geminiOnline = bool(o.geminiOnline, 'geminiOnline');
   if ('demo' in o) out.demo = bool(o.demo, 'demo');
   if ('reservePct' in o) out.reservePct = num(o.reservePct, 'reservePct', 0, 50);
   if ('budgetWeekdayWeights' in o) {
@@ -204,7 +205,7 @@ export function settingsPatch(v: unknown): Partial<Settings> {
     if (!Array.isArray(o.extraSources) || o.extraSources.length > 50) fail('extraSources is invalid');
     out.extraSources = o.extraSources.map((x, i) => {
       const e = obj(x, `extraSources[${i}]`);
-      return { provider: oneOf(e.provider, 'provider', ['claude', 'codex'] as const), path: str(e.path, 'path', 1024) };
+      return { provider: oneOf(e.provider, 'provider', ['claude', 'codex', 'gemini'] as const), path: str(e.path, 'path', 1024) };
     });
   }
   return out;

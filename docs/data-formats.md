@@ -64,3 +64,12 @@
 | `data_sources` / `accounts` / `settings` | データ元・アカウントの関連付け・設定 |
 
 DB は1ファイルなので、外部の分析道具からも読み取り専用で開ける。
+
+## Gemini (Antigravity)
+
+- 対象は `~/.gemini/{antigravity,antigravity-ide,antigravity-cli}/conversations/*.db`。SQLite の読み取り専用接続で、書き込み中は WAL も参照する。データ元に追加するときは各アプリのフォルダーか conversations を選ぶ。
+- 2026-12-21 に確認した内部形式に依存する。`gen_metadata.data` のモデル名（1→19）と使用量（1→4）を、応答ID（使用量の11）で `steps.metadata` の使用量（9）に対応付ける。ステップの時刻（1）で集計し、応答IDのハッシュを重複排除に使う。会話本文を格納する step_payload は読まない。モデルや対応する応答を特定できない記録は集計対象外。履歴削除や形式変更があれば、実際の総使用量より少なくなる可能性がある。
+- 通常入力（2）、出力（3）、キャッシュ書き込み（4）、読み取り（5）を合計する。思考（9）は出力の内数。コンテキストの占有量やステータスラインの累計トークンは加算しない。
+- `gemini-3.8-flash-n` は [Gemini 3.8 Flash の公開テキスト単価](https://aistudio.google.com/docs/pricing#gemini-3.8-flash)を仮定した参考換算。2027-01-01 UTC で単価を切り替える。単価未登録のモデルは未換算。
+- 利用枠は端末上の記録を優先する。[公式ステータスライン](https://antigravity.google/docs/cli/statusline/)を使う場合、Windows では CLI の settings.json の statusLine.command に `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "G:/GitHub/TokenCalender/scripts/gemini-statusline.ps1"` のように実際のスクリプトの絶対パスを指定する。既存のコマンドがある場合は上書きせず、既存スクリプトから同じ標準入力を渡す。Token Calendar は CLI の設定を変更しない。スクリプトは `~/.gemini/antigravity-cli/token-calendar/quota.jsonl` に時刻、Gemini の枠ID、残量とリセット情報だけを追記する。
+- オンライン照会は初期状態で無効。許可すると5分以上新しい記録がない場合に `~/.gemini/bin/agy usage --json` を実行する。[公式仕様](https://antigravity.google/docs/cli/commands/usage/)では CLI 1.5.22 以降が必要。CLI のログイン先の Gemini グループだけを対象とし、無効な枠や残り割合のない枠は除く。複数アカウントを使う場合はデータ元で照会元と履歴のアカウントを合わせる。過去の利用枠をトークン数から復元することはできない。

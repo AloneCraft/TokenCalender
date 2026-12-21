@@ -15,7 +15,7 @@ export function SourcesPage({ progress }: { progress: IngestStatus | null }) {
   const t = useT();
   const tMsg = useMsg();
   const [msg, setMsg] = useState<string | null>(null);
-  const [wsl, setWsl] = useState<{ distro: string; provider: 'claude' | 'codex'; path: string }[] | null>(null);
+  const [wsl, setWsl] = useState<{ distro: string; provider: 'claude' | 'codex' | 'gemini'; path: string }[] | null>(null);
   const [preview, setPreview] = useState<BridgePreview | null>(null);
   const [accountDraft, setAccountDraft] = useState<Record<string, string>>({});
   // 変更中のデータ元。変更が終わるまで、その行の操作を止める（反応が無いように見えて、別の値を選んでしまうのを防ぐ）
@@ -47,7 +47,7 @@ export function SourcesPage({ progress }: { progress: IngestStatus | null }) {
     }
   };
 
-  const addFolder = async (provider: 'claude' | 'codex') => {
+  const addFolder = async (provider: 'claude' | 'codex' | 'gemini') => {
     const p = await api().pickFolder();
     if (!p) return;
     const r = await api().addSource({ provider, path: p });
@@ -66,6 +66,7 @@ export function SourcesPage({ progress }: { progress: IngestStatus | null }) {
             <button className="btn" onClick={() => void addFolder('codex')}>
               {t('src.add')}（Codex）
             </button>
+            <button className="btn" onClick={() => void addFolder('gemini')}>{t('src.add')}（Gemini）</button>
             <button className="btn" onClick={() => void api().detectWsl().then(setWsl)}>
               {t('src.wsl')}
             </button>

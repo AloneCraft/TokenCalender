@@ -122,7 +122,18 @@ function openai(
   };
 }
 
+const geminiFlash = {
+  provider: 'gemini', models: ['gemini-3.8-flash', 'gemini-3.8-flash-n'],
+  sourceUrl: 'https://aistudio.google.com/docs/pricing#gemini-3.8-flash',
+  fetchedAt: '2026-12-21', origin: 'official', verified: false,
+  note: 'Antigravity -n is valued at the public Flash text rate for comparison only.',
+} as const;
+
 export const BUILTIN_PRICES: PriceEntry[] = [
+  { ...geminiFlash, models: [...geminiFlash.models], id: 'gemini-flash-38-2026', effectiveFrom: null,
+    effectiveTo: '2027-01-01T00:00:00Z', standard: { input: '0.75', output: '3.75', cacheRead: '0.075' } },
+  { ...geminiFlash, models: [...geminiFlash.models], id: 'gemini-flash-38-2027', effectiveFrom: '2027-01-01T00:00:00Z',
+    effectiveTo: null, standard: { input: '1.50', output: '7.50', cacheRead: '0.15' } },
   // ---- Claude ----
   claude('claude-fable-5-2', ['claude-fable-5-2', 'claude-mythos-5-2'], '8', '10', '16', '0.20', '40', {
     fast: claudeFast('16', '80', '0.025'),

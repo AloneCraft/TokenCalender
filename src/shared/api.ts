@@ -5,7 +5,7 @@ import type { PlanCompareView, PlanOverview, RatesView, SimulateRequest, Simulat
 import type { LanguageSetting } from './i18n/languages.ts';
 export type * from './plan.ts';
 
-export type Provider = 'claude' | 'codex';
+export type Provider = 'claude' | 'codex' | 'gemini';
 export type ProviderSel = Provider | 'both';
 export type Measure = 'tokens' | 'cost' | 'input' | 'cache_read' | 'cache_write' | 'output' | 'reasoning' | 'events';
 export type Dimension = 'none' | 'provider' | 'model' | 'project' | 'token_type' | 'effort' | 'billing' | 'account' | 'sidechain';
@@ -226,7 +226,7 @@ export interface LatestObservation {
   usedPercent: number | null;
   resetsAtMs: number | null;
   observedAtMs: number;
-  source: 'codex_log' | 'claude_statusline' | 'manual' | 'codex_app_server';
+  source: 'gemini_statusline' | 'codex_log' | 'claude_statusline' | 'manual' | 'codex_app_server';
   planType: string | null;
   stale: boolean;
 }
@@ -408,6 +408,7 @@ export interface Settings {
   /** system = OS の言語設定に合わせる（登録された言語から選び、無ければ英語）。言語は src/shared/i18n/languages.ts */
   language: LanguageSetting;
   demo: boolean;
+  geminiOnline: boolean;
   extraSources: { provider: Provider; path: string }[];
   /** リセット時に残しておきたい利用枠（ポイント） */
   reservePct: number;
@@ -427,6 +428,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   language: 'system',
   demo: false,
+  geminiOnline: false,
   extraSources: [],
   reservePct: 5,
   budgetWeekdayWeights: null,

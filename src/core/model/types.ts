@@ -2,8 +2,8 @@
 // 「ログ使用量」「公式利用率」「推定」は別の型で表し、互いに混ぜない。
 // API料金換算は取り込み時に PricingEngine で計算し、ログ使用量とは別の列（cost_nano）に保存する。
 
-export type Provider = 'claude' | 'codex';
-export const PROVIDERS: readonly Provider[] = ['claude', 'codex'];
+export type Provider = 'claude' | 'codex' | 'gemini';
+export const PROVIDERS: readonly Provider[] = ['claude', 'codex', 'gemini'];
 
 /**
  * 正規化したトークン内訳。
@@ -111,7 +111,7 @@ export interface SessionRecord {
   lastTsMs: number | null;
 }
 
-export type QuotaSourceKind = 'codex_log' | 'claude_statusline' | 'manual' | 'codex_app_server';
+export type QuotaSourceKind = 'gemini_statusline' | 'codex_log' | 'claude_statusline' | 'manual' | 'codex_app_server';
 export type WindowKind = '5h' | '7d' | 'other' | 'unknown';
 
 /** 公式の利用枠の観測1件。usedPercent が null の観測は「欠損」であり 0% ではない。 */

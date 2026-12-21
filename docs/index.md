@@ -4,12 +4,12 @@ title: Token Calendar 説明書
 
 [English](en/) ・ [GitHub リポジトリ](https://github.com/AloneCraft/TokenCalender) ・ [**ダウンロード（Windows）**](https://github.com/AloneCraft/TokenCalender/releases/latest)
 
-Token Calendar は、Claude Code と OpenAI Codex の使用量を手元のログから集計するデスクトップアプリです。カレンダーやグラフで使用量を確認でき、公式の利用率が取得できる枠では残りとリセット日時も表示します。
+Token Calendar は、Claude Code、OpenAI Codex、Gemini（Antigravity） の使用量を手元のログから集計するデスクトップアプリです。カレンダーやグラフで使用量を確認でき、公式の利用率が取得できる枠では残りとリセット日時も表示します。
 
 ## はじめての使い方
 
 1. [GitHub Releases](https://github.com/AloneCraft/TokenCalender/releases/latest) の **Assets** から Windows 用の `Token-Calendar-Setup-x.y.z.exe` を取得して実行します。インストーラー版は Node.js の別途導入なしで使えます。
-2. Token Calendar を開きます。既定の保存先にある Claude Code と Codex のログは自動で取り込みます。初回は画面上部の進捗を確認できます。
+2. Token Calendar を開きます。既定の保存先にある Claude Code、Codex、Gemini のログは自動で取り込みます。初回は画面上部の進捗を確認できます。
 3. 左の **カレンダー** で日ごとの使用量を確認します。日付をクリックすると、その日の時間帯別・モデル別の詳細が開きます。
 
 この説明書は開発中の最新版を対象にしています。公開インストーラーの版は [GitHub Releases](https://github.com/AloneCraft/TokenCalender/releases/latest) で確認できます。
@@ -43,7 +43,7 @@ Token Calendar は、Claude Code と OpenAI Codex の使用量を手元のログ
 
 | 札 | 意味 | 例 |
 | --- | --- | --- |
-| **公式** | Claude / Codex が公表した利用率そのもの。取得した時刻も表示します | 残り 55% |
+| **公式** | Claude / Codex / Gemini が公表した利用率そのもの。取得した時刻も表示します | 残り 55% |
 | **計画** | 公式の値と、あなたが決めた「リセット時に残す量」から計算した予算 | 今日あと 14.6% |
 | **推定** | 過去の実績から計算した見込み。幅（〜）つきで表示します | あと 385〜406 回 |
 
@@ -161,9 +161,9 @@ npm ci && node node_modules/electron/install.js && npm run start
 
 ### 分析の使い方
 
-Claude Code と Codex の日ごとの使用量を並べて見る例です。
+Claude Code、Codex、Gemini の日ごとの使用量を並べて見る例です。
 
-1. 左の **分析** を開き、上部で **両方**、**トークン**、**プロバイダー別** を選びます。金額の目安を見たいときは **API料金換算** に切り替えます。
+1. 左の **分析** を開き、上部で **すべて**、**トークン**、**プロバイダー別** を選びます。金額の目安を見たいときは **API料金換算** に切り替えます。
 2. **図** を **区間ごとの使用量** にし、**開始** と **終了** で対象日を指定します。**刻み（分）** は **1日** を選びます。
 3. モデルやプロジェクトを絞るときは、上部の選択欄を使います。集計が終わるとグラフと期間合計が出ます。
 4. 表のデータが必要なら **この図のデータを書き出す** を押して CSV を保存します。
@@ -227,3 +227,9 @@ Codex は、ログに公式の利用率が記録されるので自動で取り�
 - 動作を確かめたのは Windows 11（x64）です。macOS・Linux は設定だけ用意してあり、未確認です。
 
 開発者向けの資料: [推定の方法](estimation.md) ・ [ログの形式](data-formats.md) ・ [対応環境](support-matrix.md) ・ [検証の記録](verification.md)
+
+## Gemini の表示と利用枠
+
+Antigravity のアプリ・IDE・CLI に保存された Gemini の生成記録を自動で読み取ります。利用枠ダッシュボード上部の Gemini を選ぶと、今日の取り込み元別内訳や、取得できた共有枠を確認できます。複数の保存先にある同じ応答は最初に取り込んだ保存先に1回だけ計上します。
+
+公式の残量を取得するには「設定 → Gemini · Antigravity」を有効にします。初期状態はオフです。ローカルに新しい枠の記録がないときだけ、ログイン済みの [Antigravity CLI](https://antigravity.google/docs/cli/commands/usage/) で Google に照会します。公式 CLI がない場合は「推定」で使用率を手動記録できます。残りが 80% なら使用率は 20% です。利用履歴が少ない間は予測できない項目があります。

@@ -25,9 +25,10 @@ export function Toolbar({ page }: { page: 'calendar' | 'timeline' | 'analysis' }
         options={[
           ['claude', t('provider.claude')],
           ['codex', t('provider.codex')],
+          ['gemini', t('provider.gemini')],
           ['both', t('provider.both')],
         ]}
-        onChange={(provider) => setFilters({ provider, account: 'all' })}
+        onChange={(provider) => setFilters({ provider, account: 'all', models: [], projects: [] })}
       />
       <label className="field">
         <select aria-label={t('src.account')} value={filters.account} onChange={(e) => setFilters({ account: e.target.value })}>
@@ -114,7 +115,7 @@ export function Toolbar({ page }: { page: 'calendar' | 'timeline' | 'analysis' }
             <option value="">{t('window.none')}</option>
             {windows.map((w) => (
               <option key={w.key} value={w.key}>
-                {w.provider === 'claude' ? 'Claude' : 'Codex'} {windowName(w.windowMinutes)}
+                {w.provider === 'claude' ? 'Claude' : w.provider === 'gemini' ? 'Gemini' : 'Codex'} {windowName(w.windowMinutes)}
                 {w.limitId !== w.provider ? `（${w.limitId}）` : ''}
                 {w.accountKey ? ` (${w.accountKey.slice(-6)})` : ''}
               </option>

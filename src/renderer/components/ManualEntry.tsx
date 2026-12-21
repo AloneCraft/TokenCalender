@@ -17,7 +17,7 @@ export function ManualEntry() {
   const t = useT();
   const tMsg = useMsg();
   const [rows, setRows] = useState<Row[]>([]);
-  const [provider, setProvider] = useState<'claude' | 'codex'>('claude');
+  const [provider, setProvider] = useState<'claude' | 'codex' | 'gemini'>('claude');
   const [windowMinutes, setWindowMinutes] = useState<300 | 10080>(10080);
   const [used, setUsed] = useState('');
   const [resets, setResets] = useState('');
@@ -69,9 +69,10 @@ export function ManualEntry() {
       </div>
       <div className="form-grid">
         <label htmlFor="m-p">{t('manual.provider')}</label>
-        <select id="m-p" value={provider} onChange={(e) => setProvider(e.target.value as 'claude' | 'codex')}>
+        <select id="m-p" value={provider} onChange={(e) => setProvider(e.target.value as 'claude' | 'codex' | 'gemini')}>
           <option value="claude">Claude</option>
           <option value="codex">Codex</option>
+          <option value="gemini">Gemini</option>
         </select>
         <label htmlFor="m-w">{t('manual.window')}</label>
         <select id="m-w" value={windowMinutes} onChange={(e) => setWindowMinutes(Number(e.target.value) as 300 | 10080)}>

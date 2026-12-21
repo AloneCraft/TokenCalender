@@ -94,7 +94,7 @@ export function EstimatePage() {
               <select value={selected ?? ''} onChange={(e) => setKey(e.target.value)}>
                 {windows.map((w) => (
                   <option key={w.key} value={w.key}>
-                    {w.provider === 'claude' ? 'Claude' : 'Codex'} {windowName(w.windowMinutes)}
+                    {w.provider === 'claude' ? 'Claude' : w.provider === 'gemini' ? 'Gemini' : 'Codex'} {windowName(w.windowMinutes)}
                     {w.limitId !== w.provider ? ` (${w.limitId})` : ''}
                     {w.accountKey ? ` (${w.accountKey.slice(-6)})` : ''} ({t('est.windowObs', { n: w.count.toLocaleString() })})
                   </option>

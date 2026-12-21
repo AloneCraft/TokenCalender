@@ -4,7 +4,7 @@
 
 **📖 説明書: https://alonecraft.github.io/TokenCalender/** ・ **User guide (English): https://alonecraft.github.io/TokenCalender/en/**
 
-Claude Code と OpenAI Codex の使用量をローカルのログから集計し、カレンダーとチャートで表示するデスクトップアプリ。
+Claude Code、OpenAI Codex、Google Antigravity（Gemini）の使用量をローカルのログから集計し、カレンダーとチャートで表示するデスクトップアプリ。
 公式の利用枠の利用率と照合して、週制限の「実効容量」（自分の使い方で週枠が何トークン・何ドル相当に当たるか）を推定する。
 
 ## ダウンロード
@@ -20,6 +20,10 @@ Node.js などの別途の導入は要らない。macOS・Linux 版は未確認�
 ライセンスは MIT（[LICENSE.txt](LICENSE.txt)）。
 
 名称は `src/shared/appInfo.ts` と `electron-builder.yml` で変えられる。
+
+## Gemini を使う
+
+Antigravity アプリ・IDE・CLI の既定の会話 DB を自動検出する。ダッシュボード上部で当日のトークン数と各枠の残りを比較し、Gemini を選ぶと詳細へ移動する。履歴の計測に公式 CLI の設定変更は不要。[取得元と利用枠の設定](docs/data-formats.md#gemini-antigravity)を参照。
 
 ## 4種類の数値を区別する
 
@@ -46,7 +50,7 @@ Node.js などの別途の導入は要らない。macOS・Linux 版は未確認�
 ## 動作の前提
 
 - 利用者に Node.js などの別途導入は不要（Electron に Node と SQLite が含まれる）。
-- ログは外部へ送信しない。外部通信は行わない。元のログは読むだけ。
+- ログは外部へ送信しない。初期状態では外部通信を行わない。「設定 → Gemini · Antigravity」で許可した場合のみ、古い・未取得の利用枠を公式 CLI の `agy usage --json` で照会する。元のログは読むだけ。
 - Claude Code の設定（statusLine）を変えるのは、利用者が画面と確認ダイアログの両方で同意したときだけ。
 
 ## 起動（Windows）

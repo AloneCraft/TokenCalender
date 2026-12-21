@@ -13,7 +13,7 @@ import { Icon, type IconName } from '../components/Icons.tsx';
 import { BarGauge, RatioCell, RingGauge, type Tone } from '../components/Gauge.tsx';
 import { useBusy } from '../busy.ts';
 import { useQueryRefresh } from '../useQueryRefresh.ts';
-import { fmtAgo, fmtDate, fmtDateTimeWd, fmtDuration, fmtInt, fmtPct, fmtRange, groupLabel, windowName } from '../format.ts';
+import { PROVIDER_COLOR, fmtAgo, fmtDate, fmtDateTimeWd, fmtDuration, fmtInt, fmtPct, fmtRange, groupLabel, windowName } from '../format.ts';
 import type { Band, PlanOverview, PlanWindow, ProviderPlan, SimulateResult } from '../../shared/api.ts';
 import type { Page } from '../App.tsx';
 
@@ -52,10 +52,37 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: Page) => void })
           {t('dash.updated')} {fmtAgo(data.generatedAtMs)} · {t('dash.reserve', { pct: data.reservePct })}
         </span>
       </div>
+      <div className="provider-summary">
+        {data.providers.map(p => {
+          const windows = data.windows.filter(w => w.provider === p.provider && w.official);
+          return <button key={p.provider} className="provider-tile" style={{ borderTopColor: PROVIDER_COLOR[p.provider] }}
+            onClick={() => document.getElementById('detail-' + p.provider)?.focus()}>
+            <span className="row" style={{ justifyContent: 'space-between' }}>
+              <strong>{providerName(p.provider)}</strong>
+              <span className="muted">{t('common.today')} · {p.todaySources.length ? fmtInt(p.todayTokens) : '—'} {t('measure.tokens')}</span>
+            </span>
+            {windows.length === 0 && <span className="muted">{t('dash.noOfficial')}</span>}
+            {windows.map(w => {
+              const o = w.official!;
+              return <span className="quota-summary" key={w.key}>
+                <span>{windowName(w.windowMinutes)}</span>
+                <strong>{t('dash.m.remaining')} {w.resetPassedUnconfirmed ? '—' : fmtPct(o.remainingPct)}</strong>
+                <span className="faint">{o.stale || w.resetPassedUnconfirmed ? t('dash.stale') : o.resetsAtMs ? t('quota.resetIn') + ' ' + fmtDuration(o.resetsAtMs - data.generatedAtMs) : '—'}</span>
+              </span>;
+            })}
+          </button>;
+        })}
+      </div>
       <CurrentChats />
       {bindingWin && <BindingBanner data={data} win={bindingWin} t={t} zone={app.zone} />}
       {data.providers.map((p) => (
-        <ProviderSection key={p.provider} plan={p} windows={data.windows.filter((w) => w.provider === p.provider)} reservePct={data.reservePct} onNavigate={onNavigate} />
+        <div key={p.provider} tabIndex={-1} id={'detail-' + p.provider} className="stack">
+          {p.provider === 'gemini' && p.todaySources.length > 0 && <div className="row">
+            <strong>{t('common.today')}</strong>
+            {p.todaySources.map((s,i) => <span className="badge" key={i}>{s.label} · {fmtInt(s.tokens)}</span>)}
+          </div>}
+          <ProviderSection plan={p} windows={data.windows.filter((w) => w.provider === p.provider)} reservePct={data.reservePct} onNavigate={onNavigate} />
+        </div>
       ))}
       <Legend t={t} />
     </div>
@@ -63,7 +90,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (p: Page) => void })
 }
 
 function providerName(p: string): string {
-  return p === 'claude' ? 'Claude' : p === 'codex' ? 'Codex' : p;
+  return p === 'claude' ? 'Claude' : p === 'codex' ? 'Codex' : p === 'gemini' ? 'Gemini' : p;
 }
 
 function BindingBanner({ data, win, t, zone }: { data: PlanOverview; win: PlanWindow; t: T; zone: string }) {
@@ -102,7 +129,7 @@ function ProviderSection({ plan, windows, reservePct, onNavigate }: { plan: Prov
         <p className="muted">{plan.provider === 'claude'
           ? t(app.quota?.sources.some((s) => s.source === 'claude_statusline' && s.status === 'no_data')
             ? 'bridge.note.waitingForUsage' : 'dash.noOfficial.claude')
-          : t('dash.noOfficial.codex')}</p>
+          : plan.provider === 'gemini' ? t('set.geminiOnline') : t('dash.noOfficial.codex')}</p>
         {plan.rates.usageMix.length > 0 && (
           <p className="muted">
             {t('dash.recentModel')}: <strong>{groupLabel(plan.currentGroup)}</strong>
@@ -112,6 +139,7 @@ function ProviderSection({ plan, windows, reservePct, onNavigate }: { plan: Prov
           <button className="btn" onClick={() => onNavigate('estimate')}>
             {t('dash.addManual')}
           </button>
+          {plan.provider === 'gemini' && <button className="btn" onClick={() => onNavigate('settings')}>{t('nav.settings')} · Gemini</button>}
           {plan.provider === 'claude' && (
             <button className="btn" onClick={() => onNavigate('sources')}>
               {t('dash.setupStatusline')}
@@ -136,6 +164,7 @@ function ProviderSection({ plan, windows, reservePct, onNavigate }: { plan: Prov
           {t('dash.officialAt')} {fmtAgo(o.observedAtMs)} {o.stale && <span className="badge warn">{t('dash.stale')}</span>}
         </span>
       </div>
+      {main.sharedModels && <div className="muted">{t('filter.models')} · {main.sharedModels}</div>}
       {main.resetPassedUnconfirmed && <div className="note warn">{t('dash.resetPassed')}</div>}
 
       <div className="metrics" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>

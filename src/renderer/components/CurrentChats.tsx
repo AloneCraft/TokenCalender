@@ -33,7 +33,7 @@ function ChatCard({ c }: { c: CurrentChat }) {
           {t(`chat.verdict.${c.verdict}`)}
         </span>
         <span className="faint">
-          {c.active && <span className="live-dot" title={t('chat.active')} />} {c.provider === 'claude' ? 'Claude' : 'Codex'} · {c.projectLabel ?? '—'} · {fmtAgo(c.lastUpdatedMs)}
+          {c.active && <span className="live-dot" title={t('chat.active')} />} {c.provider === 'claude' ? 'Claude' : c.provider === 'gemini' ? 'Gemini' : 'Codex'} · {c.projectLabel ?? '—'} · {fmtAgo(c.lastUpdatedMs)}
         </span>
       </div>
       <div className="chat-grid">

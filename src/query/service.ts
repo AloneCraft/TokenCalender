@@ -585,7 +585,7 @@ export class QueryService {
       `SELECT session_id, count(*) n, sum(total) tok, sum(input_uncached) i, sum(cache_read) cr, sum(cache_write) cw, sum(output) o, min(ts) a, max(ts) b
        FROM usage_events WHERE provider = ? AND ts >= ? GROUP BY session_id ORDER BY b DESC`,
     );
-    for (const provider of ['claude', 'codex'] as const) {
+    for (const provider of ['codex', 'claude', 'gemini'] as const) {
       const all = rows.all(provider, now - 30 * DAY) as { session_id: string; n: number; tok: number; i: number; cr: number; cw: number; o: number; a: number; b: number }[];
       const cur = all[0];
       if (!cur) continue;
@@ -680,6 +680,8 @@ export class QueryService {
       ? Math.max(latest ?? 0, w.latest.observedAtMs) : latest, null);
     const claudeStatus = statusMap.get('claude_statusline');
     const claudeReceiving = latestClaude !== null && (!claudeStatus || claudeStatus.status === 'no_data' || claudeStatus.status === 'ok');
+    const agy = statusMap.get('gemini_statusline');
+    const geminiAt = Math.max(0, ...windows.filter(w => w.latest?.source === 'gemini_statusline').map(w => w.lastObservedAt));
     const sources: QuotaOverview['sources'] = [
       {
         source: 'codex_log',
@@ -693,10 +695,12 @@ export class QueryService {
         detail: claudeReceiving ? null : claudeStatus?.detail ?? null,
         updatedAt: claudeReceiving ? latestClaude : claudeStatus?.updated_at ?? null,
       },
+      { source: 'gemini_statusline', status: agy?.status === 'failed' && agy.updated_at > geminiAt ? 'failed' : geminiAt ? 'ok' : 'no_data',
+        detail: null, updatedAt: geminiAt || null },
       { source: 'codex_app_server', status: 'unsupported', detail: 'not_implemented_unverified', updatedAt: null },
     ];
     const has5h = (p: Provider) => windows.some((w) => w.provider === p && w.windowMinutes === 300);
-    return { windows: windows.map((w) => ({ ...w, key: w.key })), sources, noFiveHour: { claude: !has5h('claude'), codex: !has5h('codex') }, demo: this.demo };
+    return { windows: windows.map((w) => ({ ...w, key: w.key })), sources, noFiveHour: { claude: !has5h('claude'), codex: !has5h('codex'), gemini: !has5h('gemini') }, demo: this.demo };
   }
 
   // ---------- 推定 ----------
@@ -1065,7 +1069,7 @@ function sortDimKeys(keys: string[], cells: { byDim: Record<string, number> }[])
 }
 
 export function windowLabel(provider: string, minutes: number | null, limitId: string): string {
-  const p = provider === 'claude' ? 'Claude' : provider === 'codex' ? 'Codex' : provider;
+  const p = provider === 'claude' ? 'Claude' : provider === 'codex' ? 'Codex' : provider === 'gemini' ? 'Gemini' : provider;
   const w =
     minutes === 300
       ? '5時間枠'

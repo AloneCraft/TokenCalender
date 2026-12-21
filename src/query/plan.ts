@@ -197,6 +197,8 @@ function planWindow(db: Db, key: string, now: number, zone: string, settings: Pl
     cycleStartMs: null,
   };
   if (!latest || latest.usedPercent == null) return res;
+  const models = latest.flags.find(f => f.startsWith('shared-models:'));
+  if (models) res.sharedModels = models.slice('shared-models:'.length);
   const used = latest.usedPercent;
   res.official = {
     usedPct: used,
@@ -262,7 +264,7 @@ export function planOverview(db: Db, opts: { now: number; zone: string; demo: bo
   const settings = opts.settings ?? DEFAULT_PLAN_SETTINGS;
   const providers: ProviderPlan[] = [];
   const rateByProvider = new Map<Provider, RatesView>();
-  for (const provider of ['codex', 'claude'] as Provider[]) {
+  for (const provider of ['codex', 'claude', 'gemini'] as Provider[]) {
     const key = rateWindowFor(db, provider, now);
     const { view } = computeRates(db, provider, key, now - PLAN_HORIZON_MS, now + 1);
     rateByProvider.set(provider, view);
@@ -273,7 +275,7 @@ export function planOverview(db: Db, opts: { now: number; zone: string; demo: bo
   });
   windows.sort((a, b) => (a.provider === b.provider ? (a.windowMinutes ?? 0) - (b.windowMinutes ?? 0) : a.provider.localeCompare(b.provider)));
 
-  for (const provider of ['codex', 'claude'] as Provider[]) {
+  for (const provider of ['codex', 'claude', 'gemini'] as Provider[]) {
     const rates = rateByProvider.get(provider)!;
     const capWin = windows.find((w) => w.key === rates.windowKey) ?? null;
     const usable = capWin?.usablePct ?? null;
@@ -308,7 +310,14 @@ export function planOverview(db: Db, opts: { now: number; zone: string; demo: bo
       const ivs = changeIntervals(pts).filter((iv) => iv.to > wiFrom);
       if (pts.length >= 2) actualPct = ivs.reduce((a, iv) => a + iv.deltaPct, 0);
     }
+    const todaySources = db.prepare(`
+      SELECT COALESCE(d.label, e.source_id) label, SUM(e.total) tokens
+      FROM usage_events e LEFT JOIN data_sources d ON d.source_id = e.source_id
+      WHERE e.provider = ? AND e.ts BETWEEN ? AND ? GROUP BY e.source_id ORDER BY tokens DESC
+    `).all(provider, startOfDay(now, zone), now) as { label: string; tokens: number }[];
     providers.push({
+      todaySources,
+      todayTokens: todaySources.reduce((sum, s) => sum + s.tokens, 0),
       provider,
       rates,
       currentGroup,

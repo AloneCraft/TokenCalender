@@ -4,7 +4,7 @@
 
 **📖 User guide: https://alonecraft.github.io/TokenCalender/en/**
 
-A desktop app that totals your **Claude Code** and **OpenAI Codex** token usage from local logs and shows it in a calendar and charts.
+A desktop app that totals your **Claude Code**, **OpenAI Codex** and **Gemini in Google Antigravity** token usage from local logs and shows it in a calendar and charts.
 It checks the totals against the official usage-window percentages and estimates the **effective capacity** of your weekly limit: how many tokens (or how many dollars at API prices) a weekly window amounts to for the way you actually work.
 
 ## Download
@@ -44,7 +44,7 @@ Licensed under MIT ([LICENSE.txt](LICENSE.txt)).
 ## Assumptions and privacy
 
 - No separate Node.js installation is needed for users (Electron bundles Node and SQLite).
-- Logs are never sent anywhere. The app makes no network requests. Original logs are only read.
+- Logs are never sent anywhere. Network access is off by default. If enabled under Settings → Gemini · Antigravity, the official CLI checks missing or stale quotas with Google via `agy usage --json`. Original logs are only read.
 - Claude Code's settings (statusLine) are changed only after you consent both on screen and in a confirmation dialog.
 
 ## Run (Windows)

@@ -23,7 +23,7 @@ function band(b: Band | null | undefined, digits: number, unit = ''): string {
 export function RatesPage() {
   const app = useApp();
   const t = useT();
-  const [provider, setProvider] = useState<'codex' | 'claude'>('codex');
+  const [provider, setProvider] = useState<'codex' | 'claude' | 'gemini'>('codex');
   const [preset, setPreset] = useState<Preset>('56');
   const today = DateTime.now().setZone(app.zone);
   const [from, setFrom] = useState(today.minus({ days: 27 }).toISODate()!);
@@ -116,6 +116,7 @@ export function RatesPage() {
           options={[
             ['codex', 'Codex'],
             ['claude', 'Claude'],
+            ['gemini', 'Gemini'],
           ]}
           onChange={setProvider}
         />
