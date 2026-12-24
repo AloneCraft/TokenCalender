@@ -4,9 +4,9 @@
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { geminiDb } from '../fixtures/gemini.ts';
 import { LANGUAGES } from '../../src/shared/i18n/languages.ts';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { bridgePaths, installBridge } from '../../src/main/claudeBridge.ts';
 import type { TokenCalendarApi } from '../../src/shared/api.ts';
 import {
@@ -19,7 +19,8 @@ import {
   codexTurnContext,
 } from '../fixtures/builders.ts';
 
-const base = process.env.TOKEN_CALENDAR_TEST_TMP ?? (existsSync('D:/CodexTemp') ? 'D:/CodexTemp/TokenCalendar/e2e' : tmpdir());
+// 指定が無ければリポジトリ内の .tmp を使う。test-results は Playwright が実行時に掃除するため使わない
+const base = process.env.TOKEN_CALENDAR_TEST_TMP ?? fileURLToPath(new URL('../../.tmp/e2e', import.meta.url));
 
 interface Env {
   root: string;

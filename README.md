@@ -76,10 +76,10 @@ npm 11 以降は導入時のスクリプトを自動で実行しないため、E
 npm run dev
 ```
 
-データの置き場所を変えて起動する場合（既定は OS の利用者データフォルダー）:
+データの置き場所を変えて起動する場合（既定は OS の利用者データフォルダー）。絶対パスで指定する:
 
 ```bash
-TOKEN_CALENDAR_DATA_DIR=D:/CodexTemp/TokenCalendar/dev-data npm run dev
+TOKEN_CALENDAR_DATA_DIR="$PWD/.tmp/dev-data" npm run dev
 ```
 
 ## 検証手順
@@ -101,7 +101,7 @@ TOKEN_CALENDAR_DATA_DIR=D:/CodexTemp/TokenCalendar/dev-data npm run dev
 
 既存の DB を新しい版で開いたときの後片付け（重複の間引き・金額の計算）は、アプリの起動時に自動で行う。画面なしで行う場合は `node scripts/maintain-db.ts <DBのパス>`。
 
-一時ファイルの置き場所は `TOKEN_CALENDAR_TEST_TMP` で指定できる（未指定なら `D:/CodexTemp` があればそこ）。
+一時ファイルの置き場所は `TOKEN_CALENDAR_TEST_TMP` で指定できる（未指定ならリポジトリ内の `.tmp/`。Git の管理外）。
 
 ## 配布物の作成
 

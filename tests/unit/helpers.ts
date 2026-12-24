@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { openDatabase, type Db } from '../../src/db/database.ts';
 
-/** 試験用の一時フォルダー。TOKEN_CALENDAR_TEST_TMP があればそこを使う（C ドライブを避けるため）。 */
+/** 試験用の一時フォルダー。TOKEN_CALENDAR_TEST_TMP があればそこを、無ければリポジトリ内の .tmp を使う（OS の一時フォルダーは C ドライブのことがあるため使わない）。 */
 export function makeTempDir(prefix = 'tc-test-'): string {
-  const base = process.env.TOKEN_CALENDAR_TEST_TMP ?? (existsSync('D:/CodexTemp') ? 'D:/CodexTemp/TokenCalendar/test-tmp' : tmpdir());
+  const base = process.env.TOKEN_CALENDAR_TEST_TMP ?? fileURLToPath(new URL('../../.tmp/unit', import.meta.url));
   mkdirSync(base, { recursive: true });
   return mkdtempSync(join(base, prefix));
 }

@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['out/**', 'dist/**', 'release/**', 'node_modules/**', 'tests/fixtures/**'] },
+  { ignores: ['out/**', 'dist/**', 'release/**', 'node_modules/**', '.tmp/**', 'tests/fixtures/**'] },
   ...tseslint.configs.recommended,
   {
     rules: {

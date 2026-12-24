@@ -70,10 +70,10 @@ npm 11 and later do not run install scripts automatically, so fetch the Electron
 npm run dev
 ```
 
-To start with a different data location (the default is the OS user-data folder):
+To start with a different data location (the default is the OS user-data folder), give an absolute path:
 
 ```bash
-TOKEN_CALENDAR_DATA_DIR=D:/CodexTemp/TokenCalendar/dev-data npm run dev
+TOKEN_CALENDAR_DATA_DIR="$PWD/.tmp/dev-data" npm run dev
 ```
 
 ## Verification

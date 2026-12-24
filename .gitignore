@@ -5,6 +5,8 @@ release/
 coverage/
 test-results/
 playwright-report/
+# 試験と開発用の一時フォルダー
+.tmp/
 *.log
 .DS_Store
 # 実データや個人の DB は入れない
