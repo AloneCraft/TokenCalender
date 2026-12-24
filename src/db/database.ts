@@ -29,24 +29,24 @@ export function openDatabase(path: string, opts: { readOnly?: boolean } = {}): D
   return db;
 }
 
+function schemaVersion(db: Db): number {
+  const row = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string } | undefined;
+  return row ? Number(row.value) : 0;
+}
+
 export function migrate(db: Db): void {
   db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
-  const row = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string } | undefined;
-  let version = row ? Number(row.value) : 0;
-  while (version < MIGRATIONS.length) {
-    const sql = MIGRATIONS[version]!;
-    db.exec('BEGIN');
-    try {
-      db.exec(sql);
-      version++;
+  while (schemaVersion(db) < MIGRATIONS.length) {
+    inTransaction(db, () => {
+      // 書き込みの権利を得るまでの間に、別のスレッドが版を進めていることがある。
+      // 読み直さないと同じ移行を重ねて実行し、「duplicate column name」でスレッドが落ちる。
+      const version = schemaVersion(db);
+      if (version >= MIGRATIONS.length) return;
+      db.exec(MIGRATIONS[version]!);
       db.prepare("INSERT INTO meta(key, value) VALUES('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(
-        String(version),
+        String(version + 1),
       );
-      db.exec('COMMIT');
-    } catch (e) {
-      db.exec('ROLLBACK');
-      throw e;
-    }
+    });
   }
 }
 
