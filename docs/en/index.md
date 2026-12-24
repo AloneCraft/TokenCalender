@@ -225,7 +225,8 @@ In an SQLite file in the app's data folder (`%APPDATA%\Token Calendar` on Window
 
 - How subscription consumption is calculated is not public. Rates and forecasts are estimates from how the official usage rate rises, not official limits.
 - Rates for the 5-hour window only make sense if that window is recorded (some Codex plans do not report it).
-- Notifications, plan comparison and after-the-fact evaluation of forecasts are not available yet.
+- Plan comparison covers Codex only and needs records from before and after a plan change (shown on the "Estimate" page).
+- Notifications and after-the-fact evaluation of forecasts are not available yet.
 - Verified on Windows 11 (x64). macOS and Linux builds are configured but not verified.
 
 ## Gemini in Google Antigravity
